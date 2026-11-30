@@ -1,0 +1,20 @@
+# 依赖与构建产物
+node_modules/
+dist/
+unpackage/
+
+# 编辑器 / 工具
+.hbuilderx/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+yarn-error.log*
+*.tmp
+
+# 本机小程序 AppID（不入库）
+appid.local.txt

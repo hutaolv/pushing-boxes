@@ -1,0 +1,406 @@
+<template>
+    <view class="page">
+        <view class="hero">
+            <view class="kicker mono">SOKOBAN · 只能推，不能拉</view>
+            <view class="title">推箱子</view>
+            <view class="brick-line tile-wall"></view>
+            <view class="subtitle">把所有木箱推到目标点上，一步也别浪费。</view>
+        </view>
+
+        <view class="legend">
+            <view class="legend-item">
+                <view class="swatch swatch-wall tile-wall"></view>
+                <text class="legend-text">砖墙</text>
+            </view>
+            <view class="legend-item">
+                <view class="swatch swatch-floor tile-floor"></view>
+                <text class="legend-text">石地</text>
+            </view>
+            <view class="legend-item">
+                <view class="swatch">
+                    <view class="swatch-crate tile-crate">
+                        <view class="tile-crate-band"></view>
+                    </view>
+                </view>
+                <text class="legend-text">木箱</text>
+            </view>
+            <view class="legend-item">
+                <view class="swatch swatch-floor tile-floor">
+                    <view class="tile-goal"></view>
+                </view>
+                <text class="legend-text">目标</text>
+            </view>
+        </view>
+
+        <view class="progress-card panel">
+            <view class="progress-head">
+                <text class="progress-label mono">CLEARED</text>
+                <text class="progress-value mono">{{ cleared }} <text class="progress-total">/ {{ total }}</text></text>
+            </view>
+            <view class="progress-track">
+                <view class="progress-fill" :style="'width:' + percent + '%'"></view>
+            </view>
+            <view class="btn btn-primary" @tap="handleContinue">{{ continueLabel }}</view>
+            <view v-if="allCleared" class="all-clear mono">ALL LEVELS CLEARED · 去称号墙看看</view>
+        </view>
+
+        <view class="entry-row">
+            <view class="entry panel" @tap="handleLevels">
+                <view class="entry-title">关卡选择</view>
+                <view class="entry-desc">{{ total }} 个关卡待挑战</view>
+                <view class="entry-arrow mono">→</view>
+            </view>
+            <view class="entry panel" @tap="handleHonors">
+                <view class="entry-title">我的称号</view>
+                <view class="entry-desc">已获得 {{ honorText }}</view>
+                <view class="entry-arrow mono">→</view>
+            </view>
+        </view>
+
+        <view class="rules panel">
+            <view class="rules-title">游戏规则</view>
+            <view class="rule" v-for="(item, index) in rules" :key="item.key">
+                <view class="rule-no mono">{{ index + 1 }}</view>
+                <view class="rule-body">
+                    <view class="rule-name">{{ item.title }}</view>
+                    <view class="rule-text">{{ item.text }}</view>
+                </view>
+            </view>
+        </view>
+
+        <view class="footer mono">纯本地游戏 · 进度只保存在这台手机上</view>
+    </view>
+</template>
+
+<script>
+import { LEVEL_COUNT } from '@/utils/level-data';
+import { loadProgress } from '@/utils/progress-store';
+import { summarize, evaluate } from '@/utils/honors';
+
+const RULES = [
+    {
+        key: 'push-only',
+        title: '只能推，不能拉',
+        text: '你只能从箱子后方把它顶出去一格，任何「往回拉」的动作都不存在。',
+    },
+    {
+        key: 'one-box',
+        title: '一次只能推一个箱子',
+        text: '两个箱子贴在一起时推不动，得先绕开、把其中一个挪到别处。',
+    },
+    {
+        key: 'dead-corner',
+        title: '别把箱子推进死角',
+        text: '箱子一旦贴死在非目标点的墙角就再也推不出来，走不通时用撤销退回去。',
+    },
+];
+
+export default {
+    data() {
+        return {
+            total: LEVEL_COUNT,
+            cleared: 0,
+            percent: 0,
+            continueLevel: 1,
+            continueLabel: '从第 1 关开始',
+            honorText: '0/8',
+            allCleared: false,
+            rules: RULES,
+        };
+    },
+
+    onShow() {
+        this.refresh();
+    },
+
+    methods: {
+        refresh() {
+            const progress = loadProgress();
+            const summary = summarize(progress, LEVEL_COUNT);
+            const list = evaluate(progress, LEVEL_COUNT);
+            let unlockedHonors = 0;
+            list.forEach((item) => {
+                if (item.unlocked) {
+                    unlockedHonors += 1;
+                }
+            });
+
+            const allCleared = summary.cleared >= LEVEL_COUNT;
+            const continueLevel = allCleared
+                ? LEVEL_COUNT
+                : Math.min(Math.max(progress.unlocked, 1), LEVEL_COUNT);
+
+            let label = '从第 1 关开始';
+            if (allCleared) {
+                label = '重温最后一关';
+            } else if (summary.cleared > 0) {
+                label = '继续第 ' + continueLevel + ' 关';
+            }
+
+            this.cleared = summary.cleared;
+            this.percent = Math.round((summary.cleared / LEVEL_COUNT) * 100);
+            this.continueLevel = continueLevel;
+            this.continueLabel = label;
+            this.honorText = unlockedHonors + '/' + list.length;
+            this.allCleared = allCleared;
+        },
+
+        handleContinue() {
+            uni.navigateTo({
+                url: '/pages/game/game?level=' + this.continueLevel,
+            });
+        },
+
+        handleLevels() {
+            uni.navigateTo({
+                url: '/pages/levels/levels',
+            });
+        },
+
+        handleHonors() {
+            uni.navigateTo({
+                url: '/pages/honors/honors',
+            });
+        },
+    },
+
+    onShareAppMessage() {
+        return {
+            title: '推箱子：只能推，不能拉',
+            path: '/pages/index/index',
+        };
+    },
+};
+</script>
+
+<style scoped>
+.hero {
+    padding: 20rpx 6rpx 30rpx;
+}
+
+.kicker {
+    font-size: 20rpx;
+    letter-spacing: 4rpx;
+    color: #6f9f78;
+}
+
+.title {
+    margin-top: 16rpx;
+    font-size: 72rpx;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: 6rpx;
+    color: #f2f0ea;
+    text-shadow: 0 4rpx 0 rgba(0, 0, 0, 0.35);
+}
+
+.brick-line {
+    width: 176rpx;
+    height: 30rpx;
+    margin-top: 20rpx;
+    border-radius: 3rpx;
+    opacity: 0.9;
+}
+
+.subtitle {
+    margin-top: 20rpx;
+    font-size: 27rpx;
+    color: #8c939b;
+    line-height: 1.6;
+}
+
+/* ---------- 图例：把棋盘四种贴图摆出来 ---------- */
+
+.legend {
+    display: flex;
+    padding: 18rpx 8rpx 24rpx;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    margin-right: 26rpx;
+}
+
+.swatch {
+    position: relative;
+    width: 40rpx;
+    height: 40rpx;
+    border-radius: 5rpx;
+    overflow: hidden;
+}
+
+.swatch-wall {
+    border-radius: 4rpx;
+}
+
+.swatch-crate {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.legend-text {
+    margin-left: 10rpx;
+    font-size: 21rpx;
+    color: #7b828a;
+}
+
+/* ---------- 进度 ---------- */
+
+.progress-card {
+    padding: 30rpx;
+}
+
+.progress-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+.progress-label {
+    font-size: 20rpx;
+    letter-spacing: 3rpx;
+    color: #6f9f78;
+}
+
+.progress-value {
+    font-size: 36rpx;
+    font-weight: 700;
+    color: #e0b062;
+}
+
+.progress-total {
+    font-size: 24rpx;
+    color: #7b828a;
+}
+
+.progress-track {
+    margin: 18rpx 0 28rpx;
+    height: 12rpx;
+    border-radius: 999rpx;
+    background-color: #191b1e;
+    border: 2rpx solid #32373c;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    border-radius: 999rpx;
+    background-image: linear-gradient(90deg, #b8452c, #e2893c, #e0b062);
+    transition: width 0.3s ease;
+}
+
+.all-clear {
+    margin-top: 18rpx;
+    font-size: 20rpx;
+    color: #a98544;
+    text-align: center;
+    letter-spacing: 1rpx;
+}
+
+/* ---------- 入口 ---------- */
+
+.entry-row {
+    display: flex;
+    margin-top: 20rpx;
+}
+
+.entry {
+    position: relative;
+    flex: 1;
+    padding: 28rpx 26rpx;
+}
+
+.entry:first-child {
+    margin-right: 18rpx;
+}
+
+.entry:active {
+    background-color: #2b2f33;
+}
+
+.entry-title {
+    font-size: 29rpx;
+    font-weight: 700;
+    color: #eae8e3;
+}
+
+.entry-desc {
+    margin-top: 10rpx;
+    font-size: 23rpx;
+    color: #7b828a;
+    padding-right: 40rpx;
+}
+
+.entry-arrow {
+    position: absolute;
+    right: 24rpx;
+    bottom: 24rpx;
+    font-size: 28rpx;
+    color: #6f9f78;
+}
+
+/* ---------- 规则 ---------- */
+
+.rules {
+    margin-top: 20rpx;
+    padding: 30rpx;
+}
+
+.rules-title {
+    font-size: 29rpx;
+    font-weight: 700;
+    color: #eae8e3;
+    margin-bottom: 18rpx;
+}
+
+.rule {
+    display: flex;
+    padding: 20rpx 0;
+    border-top: 2rpx dashed #34383d;
+}
+
+.rule:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.rule-no {
+    flex-shrink: 0;
+    width: 38rpx;
+    height: 38rpx;
+    margin-right: 18rpx;
+    border-radius: 4rpx;
+    background-color: #3a2a20;
+    border: 2rpx solid #6b3c26;
+    color: #e08a52;
+    font-size: 20rpx;
+    font-weight: 700;
+    line-height: 34rpx;
+    text-align: center;
+}
+
+.rule-name {
+    font-size: 27rpx;
+    font-weight: 600;
+    color: #dcd9d3;
+}
+
+.rule-text {
+    margin-top: 8rpx;
+    font-size: 24rpx;
+    line-height: 1.6;
+    color: #828a92;
+}
+
+.footer {
+    margin-top: 34rpx;
+    text-align: center;
+    font-size: 20rpx;
+    color: #5f666e;
+    letter-spacing: 1rpx;
+}
+</style>
