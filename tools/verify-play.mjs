@@ -64,7 +64,8 @@ function parse(level) {
         for (let x = 0; x < w; x += 1) {
             const ch = row[x];
             const i = y * w + x;
-            if (ch !== '#') grid[i] = 1;
+            // '~' 是地图外空白，和 '#' 一样不可通行（原站关卡是不规则形状）
+            if (ch !== '#' && ch !== '~') grid[i] = 1;
             if (ch === '.' || ch === '*' || ch === '+') goals.push(i);
             if (ch === '$' || ch === '*') boxes.push(i);
             if (ch === '@' || ch === '+') player = i;

@@ -39,6 +39,8 @@
                 <!-- 静态层：墙 / 地板 / 目标点，每局只算一次，不随移动变化 -->
                 <view v-for="cell in cells" :key="cell.key" class="cell" :style="cell.style">
                     <view v-if="cell.wall" class="wall tile-wall"></view>
+                    <!-- 地图外空白：什么都不画，露出棋盘底色，保留不规则关卡的轮廓 -->
+                    <view v-else-if="cell.void" class="void"></view>
                     <view v-else class="floor">
                         <view class="floor-face tile-floor"></view>
                         <!-- covered 表示这个目标点上已经有箱子，白圈会被压暗 -->
@@ -299,10 +301,13 @@ export default {
             for (let r = 0; r < game.height; r += 1) {
                 for (let c = 0; c < game.width; c += 1) {
                     const wall = game.isWall(r, c);
+                    // 墙已经覆盖了地图外，这里单独取一次 void 标记供渲染分支使用
+                    const isVoid = game.isVoid ? game.isVoid(r, c) : false;
                     const goal = !wall && game.isGoal(r, c);
                     cells.push({
                         key: 'c' + r + '_' + c,
                         wall,
+                        void: isVoid,
                         goal,
                         covered: goal && boxSet[r + ',' + c] === true,
                         style:
@@ -701,6 +706,16 @@ export default {
     right: 0;
     bottom: 0;
     background-color: #17191c;
+}
+
+/* 地图外空白：只占位不绘制，让棋盘底色透出来（不规则关卡靠它保持原貌） */
+.void {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: transparent;
 }
 
 .floor-face {

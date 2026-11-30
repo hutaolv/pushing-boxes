@@ -38,6 +38,8 @@ function createGame(level) {
     // 静态地形：墙壁和目标点在整局里不变，用一维数组（r * width + c）存比二维数组省事
     const walls = [];
     const goals = [];
+    // 地图外的空白（'~'）：不可通行，但渲染时不画任何东西，用来还原不规则形状的关卡
+    const voids = [];
     // 动态物体：箱子会被推动，玩家位置每步都变
     const boxes = [];
     let playerRow = 0;
@@ -47,10 +49,11 @@ function createGame(level) {
     for (let r = 0; r < height; r += 1) {
         const row = rows[r];
         for (let c = 0; c < width; c += 1) {
-            // 行尾缺失的字符按空格（地板）处理，避免出现 undefined 判断分支
-            const ch = row[c] || ' ';
+            // 行尾缺失的字符按地图外（'~'）处理：正式关卡的行都是一样宽的
+            const ch = row[c] || '~';
             const i = r * width + c;
             walls[i] = ch === '#';
+            voids[i] = ch === '~';
             goals[i] = ch === '.' || ch === '*' || ch === '+';
             if (goals[i]) {
                 goalTotal += 1;
@@ -91,14 +94,20 @@ function createGame(level) {
 
     /**
      * 是否不可通行。
-     * 越界一律当墙：地图最外圈正常都有 '#'，但生成的关卡可能省略外圈，
-     * 这里兜底可以避免玩家或箱子被推出棋盘后数组下标出现负数/越界。
+     * 越界、墙、地图外（'~'）都算不可通行：原站的部分关卡是不规则形状，
+     * 这些空白格子必须挡人挡箱子，否则玩家能走出棋盘。
      */
     function isWall(row, col) {
         if (!inBounds(row, col)) {
             return true;
         }
-        return walls[index(row, col)] === true;
+        const i = index(row, col);
+        return walls[i] === true || voids[i] === true;
+    }
+
+    /** 是否是地图外空白：渲染时留空不画（和墙区分开，避免不规则地图被填成大方块） */
+    function isVoid(row, col) {
+        return inBounds(row, col) && voids[index(row, col)] === true;
     }
 
     /** 查找某格上的箱子；箱子最多 5 个，线性扫描比维护索引表更简单可靠 */
@@ -280,6 +289,8 @@ function createGame(level) {
         canUndo() {
             return history.length > 0;
         },
+        /** 地图外空白判定，渲染层用它决定「不画」 */
+        isVoid,
     };
 }
 

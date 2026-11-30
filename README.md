@@ -1,8 +1,10 @@
 # 推箱子（uni-app + Vue3 + Vite）
 
 经典推箱子：只能推不能拉、一次只能推一个箱子、不能把箱子推进死角（除非那是目标点）。
-**99 关、七章**，从 1 个箱子的入门关一路推到 5 个箱子的仓库迷宫；每关都用 A* 求出精确最优
-步数与最少推箱次数，通关按步数评级，另有 9 个持久荣誉称号。
+
+**关卡严格取自 [gallery.selfboot.cn 的推箱子关卡集](https://gallery.selfboot.cn/zh/games/sokoban/more)**，
+地图与顺序都与原站一致（原站共 565 关、约 56 页，每页 10 关）。目前导入**第 1–3 页共 30 关**，
+分三辑；每关的 `par`（最优步数）由 A* 精确求出，通关按步数评级，另有 9 个持久荣誉称号。
 
 ## 目录说明
 
@@ -11,6 +13,7 @@ src/                    # 小程序源码（真正的代码都在这里）
 dist/dev/mp-weixin/     # 开发版编译产物（npm run dev:mp-weixin 生成）
 dist/build/mp-weixin/   # 发布版编译产物（npm run build:mp-weixin 生成）
 tools/                  # 开发期脚本，不参与打包
+tools/data/              # 关卡原始数据快照（sokoban-more.json，565 关）
 ```
 
 小程序没有根目录下的 `app.json`，因为 `app.json` 是 uni-app 编译时生成到 `dist/*/mp-weixin/` 里的。
@@ -61,12 +64,12 @@ node tools/set-appid.cjs
 
 ## 配置开关
 
-所有影响玩法的开关都集中在 `src/utils/app-config.js`，改一处即可切换行为，不用翻页面。
+所有影响玩法的开关都集中在 `src/utils/app-config.js`，改一处即可切换行为，不用翻页面。判定入口 `isLevelLocked()`。
 
 ```js
 const APP_CONFIG = {
     // true  = 正式玩法，必须通关前一关才能解锁下一关（默认）
-    // false = 测试模式，99 关全部直接可玩，方便验收后面关卡的难度曲线
+    // false = 测试模式，全部关卡直接可玩，方便验收后面导入的关卡
     strictUnlock: true,
 };
 ```
@@ -80,7 +83,7 @@ const APP_CONFIG = {
 
 - `src/utils/app-config.js` 全局配置开关（关卡解锁策略）
 - `src/utils/game-engine.js` 游戏引擎（移动 / 推箱 / 撤销 / 重玩 / 死角检测）
-- `src/utils/level-data.js` 99 关数据（七章；每关 `par` 为 A* 求得的最优步数、`pushes` 为最优解里的推箱次数）
+- `src/utils/level-data.js` 30 关数据（三辑，取自 gallery 原站 1–3 页；`par` 为 A* 求得的最优步数、`pushes` 为最优解里的推箱次数）
 - `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`）
 - `src/utils/honors.js` 荣誉称号判定
 - `src/pages/{index,levels,game,honors}` 首页 / 选关 / 对局 / 称号
@@ -89,43 +92,61 @@ const APP_CONFIG = {
 ## 开发期脚本（`tools/`，不参与打包）
 
 ```bash
-node tools/gen-99.js            # 生成候选池 tools/pool.json，并自动选关写回 level-data
-node tools/select-levels.js     # 只按难度曲线重挑 99 关（改曲线时用，秒出）
-node tools/verify-play.mjs      # 用真实引擎回放最优解，抽查 15 关（加 all 跑全量）
-node tools/gen-brick.cjs        # 重新生成砖墙贴图（brick-tile.png / brick-tile.txt）
-node tools/set-appid.cjs        # 把本机 AppID 写进产物配置（见上文）
+node tools/import-classic.js          # 从 tools/data/sokoban-more.json 导入第 1-3 页，写回 level-data
+node tools/import-classic.js --pages=1,2,3,4,5,6   # 导入更多页（每页 10 关，顺序同原站）
+node tools/import-classic.js --dry    # 只打印每关的 par/pushes 与耗时，不写文件
+node tools/verify-play.mjs            # 用真实引擎回放最优解，抽查 15 关（加 all 跑全量）
+node tools/gen-brick.cjs              # 重新生成砖墙贴图（brick-tile.png / brick-tile.txt）
+node tools/set-appid.cjs              # 把本机 AppID 写进产物配置（见上文）
+
+# 备用：自研随机关卡生成器（当前关卡不来自它，留作以后做原创关卡时用）
+node tools/gen-99.js                  # 生成候选池 tools/pool.json 并按曲线选关
+node tools/select-levels.js           # 只重挑 99 关
 ```
 
-## 关卡设计
+## 关卡来源
 
-参考 Microban 一类关卡集的形态：**棋盘小、墙体密、目标点常藏在凹槽里**，难度来自「先推哪个、
-从哪一侧推」，而不是靠堆箱子。
+原始数据：`https://gallery.selfboot.cn/zh/games/sokoban/more`（数据文件 `more.json`，
+镜像自 [selfboot/ai_gallery](https://github.com/selfboot/ai_gallery)），本地快照在
+`tools/data/sokoban-more.json`，**顺序即原站展示顺序**，共 565 关。
+
+原站分页是按窗口尺寸算的（`itemsPerRow × rowsPerPage`），用户看到的 56 页对应每页 10 关，
+所以导入脚本按 `PER_PAGE = 10` 切页：第 1 页 = 第 1–10 关，第 2 页 = 11–20，第 3 页 = 21–30。
+
+单元格编码换算（原站整数 → 本项目字符画）：
+
+| 原站 | 含义 | 本项目 |
+|---|---|---|
+| 0 | 地图外空白 | `~`（不可通行、渲染留空，保留不规则轮廓） |
+| 1 | 墙 | `#` |
+| 2 | 地板 | 空格 |
+| 3 | 目标点 | `.` |
+| 4 | 箱子 | `$` |
+| 5 | 箱子在目标点 | `*` |
+| 6 | 玩家 | `@` |
+| 7 | 玩家在目标点 | `+` |
+
+导入流程（`tools/import-classic.js`）：
+
+1. 读 `tools/data/sokoban-more.json`，按页切片（只裁掉四周纯空白的行列，不动任何关卡内容）；
+2. 查表转成字符画；
+3. 用 A*（状态 = 玩家位置 + 箱子集合，代价 = 移动步数）求精确 `par` 与 `pushes`，
+   胜利条件写成「每个目标点都被箱子压住」，因此也支持原站「箱子多于目标点」的关卡；
+4. 写回 `src/utils/level-data.js`（章节按页分：第一辑 / 第二辑 / 第三辑）。
+
+原站关卡没有名字，`level-data.js` 里的中文名是按地图形态起的，改名字直接改
+`tools/import-classic.js` 顶部的 `NAMES` 数组后重跑。
+
+当前 30 关的规模：
 
 | 章节 | 关卡 | 箱子 | 最优步数 | 推箱次数 |
 |---|---|---|---|---|
-| 入门 | 01–09 | 1–2 | 5–9 | 1–3 |
-| 上手 | 10–24 | 2 | 9–18 | 3–5 |
-| 进阶 | 25–41 | 2–3 | 12–20 | 5–10 |
-| 熟练 | 42–58 | 3–4 | 19–36 | 10–15 |
-| 困难 | 59–75 | 4 | 32–53 | 16–20 |
-| 专家 | 76–90 | 4 | 38–61 | 20–27 |
-| 大师 | 91–99 | 4 | 62–81 | 27–34 |
+| 第一辑 | 01–10 | 2–4 | 23–83 | 6–23 |
+| 第二辑 | 11–20 | 2–4 | 26–178 | 8–52 |
+| 第三辑 | 21–30 | 2–4 | 37–125 | 8–40 |
 
-生成流程（`tools/gen-99.js`）：
-
-1. 建房间骨架（厅堂 / 立柱 / 隔断房 / 内环 / 迷宫），地面必须连通；
-2. 布目标点（凹槽 / 直线 / 块状 / 散布），箱子先摆在目标点上；
-3. **反向拉箱**打散：反向序列倒过来就是一条合法解法，所以不会生成死关；
-4. 用 A*（走位距离 + 推箱，带角落死锁剪枝）求精确 `par` 与 `pushes`；
-5. 把候选池写到 `tools/pool.json`，再由 `tools/select-levels.js` 按难度曲线挑 99 关：
-   前 6 关只用 1 个箱子，之后逐章加箱子，最后 7 关保留全池最硬的关卡压轴。
-
-```bash
-node tools/gen-99.js                 # 生成候选池（约 10 分钟）并自动选关写入 level-data
-node tools/select-levels.js          # 只重挑关卡（改难度曲线时用，秒出）
-node tools/gen-99.js --dry           # 只看候选样本与分布，不写文件
-node tools/gen-99.js --tiers=6,7 --diag --scale=0.1   # 只跑高难度档位并看拒绝原因
-```
+> 原站顺序不是严格按难度排的，所以相邻关的步数会有起伏；这是「严格照原站」的必然结果，
+> 想要平滑难度曲线可以自行调换关卡顺序（改 `NAMES` 与切片范围即可，`par` 会重新算）。
 
 ## 视觉风格（经典 Sokoban 复古风）
 

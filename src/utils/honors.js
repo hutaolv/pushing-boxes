@@ -4,11 +4,18 @@
  *
  * 每一项的结构：
  *   metric 取值来源：cleared（通关数）/ noUndoClears（无撤销通关数）/ perfectCount（最优步数通关数）
- *   target 阈值，数字表示固定门槛；字符串 'total' 表示「关卡总数」，用于最后一档
+ *   target 阈值。三种写法：
+ *           数字      —— 固定门槛（第 1 关、无撤销这类不讲比例的）
+ *           'total'   —— 关卡总数，用于最后一档
+ *           { ratio } —— 按关卡总数取比例，四舍五入且至少 1。
+ *                        关卡数量会随着导入更多页而变（30 → 60 …），
+ *                        用比例才好保证每个称号都够得着，不会出现「要 90 关但只有 30 关」。
+ *   desc 里的 {n} 会被替换成算出来的关卡数
  */
 
 const HONORS = [
-    // ---- 里程碑类：按累计通关数解锁（1 / 10 / 30 / 60 / 90 / 全通）----
+    // ---- 里程碑类：1 关 / 10% / 33% / 66% / 90% / 全通 ----
+    // 比例而不是固定数字：当前 30 关时对应 1 / 3 / 10 / 20 / 27 / 30。
     {
         key: 'novice',
         emblem: '见',
@@ -21,33 +28,33 @@ const HONORS = [
         key: 'skilled',
         emblem: '熟',
         name: '熟练搬运工',
-        desc: '累计通关 10 关',
+        desc: '累计通关 {n} 关（总量的 10%）',
         metric: 'cleared',
-        target: 10,
+        target: { ratio: 0.1 },
     },
     {
         key: 'senior',
         emblem: '高',
         name: '高级搬运工',
-        desc: '累计通关 30 关',
+        desc: '累计通关 {n} 关（总量的三分之一）',
         metric: 'cleared',
-        target: 30,
+        target: { ratio: 0.33 },
     },
     {
         key: 'chief',
         emblem: '首',
         name: '首席搬运工',
-        desc: '累计通关 60 关',
+        desc: '累计通关 {n} 关（总量的三分之二）',
         metric: 'cleared',
-        target: 60,
+        target: { ratio: 0.66 },
     },
     {
         key: 'veteran',
         emblem: '宗',
         name: '仓库宗师',
-        desc: '累计通关 90 关',
+        desc: '累计通关 {n} 关（总量的 90%）',
         metric: 'cleared',
-        target: 90,
+        target: { ratio: 0.9 },
     },
     {
         key: 'master',
@@ -78,9 +85,9 @@ const HONORS = [
         key: 'flawless',
         emblem: '完',
         name: '完美主义',
-        desc: '30 关走出最优步数',
+        desc: '{n} 关走出最优步数（总量的 30%）',
         metric: 'perfectCount',
-        target: 30,
+        target: { ratio: 0.3 },
     },
 ];
 
@@ -122,16 +129,36 @@ function summarize(progress, total) {
  * current 用 min(current, target) 截断，是为了让进度文案停在 30/30 而不是 47/30。
  * @returns {Array<{key,name,desc,emblem,unlocked,current,target,progressText}>}
  */
+/**
+ * 把称号定义里的 target 换算成具体关数。
+ * 比例写法至少给 1，避免关卡总数很小的时候算出 0，导致称号一进游戏就白送。
+ */
+function resolveTarget(target, total) {
+    if (target === 'total') {
+        return total;
+    }
+    if (target && typeof target === 'object' && target.ratio) {
+        return Math.max(1, Math.round(total * target.ratio));
+    }
+    return Number(target) || 1;
+}
+
+/**
+ * 逐个称号算当前进度 / 是否解锁。
+ * current 用 min(current, target) 截断，是为了让进度文案停在 30/30 而不是 47/30。
+ * @returns {Array<{key,name,desc,emblem,unlocked,current,target,progressText}>}
+ */
 function evaluate(progress, total) {
     const summary = summarize(progress, total);
     return HONORS.map((honor) => {
-        const target = honor.target === 'total' ? total : honor.target;
+        const target = resolveTarget(honor.target, total);
         const current = Math.min(summary[honor.metric] || 0, target);
         return {
             key: honor.key,
             emblem: honor.emblem,
             name: honor.name,
-            desc: honor.desc,
+            // desc 里的 {n} 换成实际关数，改关卡数量时文案自动跟着变
+            desc: String(honor.desc).replace('{n}', String(target)),
             unlocked: current >= target,
             current,
             target,

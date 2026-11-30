@@ -110,7 +110,7 @@ export default {
             percent: 0,
             continueLevel: 1,
             continueLabel: '从第 1 关开始',
-            honorText: '0/8',
+            honorText: '0/9',
             allCleared: false,
             rules: RULES,
         };

@@ -8,7 +8,9 @@
  * 读回来一律走 normalize() 重新校验，防止旧版本存档 / 手改缓存把脏数据带进游戏。
  */
 
-const STORAGE_KEY = 'sokoban:progress:v1';
+// 存档 key 带版本号：关卡集整体换过（99 关自研 → 30 关经典关卡集）就必须升版，
+// 否则旧存档里的通关记录会张冠李戴到新关卡的同一序号上，解锁进度也会错乱。
+const STORAGE_KEY = 'sokoban:progress:v2';
 
 function createEmpty() {
     return {
