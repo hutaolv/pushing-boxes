@@ -5,6 +5,7 @@
                 <text class="hud-key mono">LEVEL</text>
                 <text class="hud-level mono">#{{ levelPad }}</text>
                 <text class="hud-name">{{ levelName }}</text>
+                <text class="hud-chapter mono">{{ chapterName }}</text>
             </view>
             <view class="hud-grid">
                 <view class="hud-item">
@@ -152,7 +153,7 @@
 </template>
 
 <script>
-import { LEVEL_COUNT, getLevel } from '@/utils/level-data';
+import { LEVEL_COUNT, getLevel, getChapter } from '@/utils/level-data';
 import { createGame } from '@/utils/game-engine';
 import { loadProgress, recordClear, getLevelRecord } from '@/utils/progress-store';
 import { evaluate } from '@/utils/honors';
@@ -164,6 +165,7 @@ export default {
             levelId: 1,
             levelPad: '01',
             levelName: '',
+            chapterName: '',
             par: 0,
             bestText: '--',
             cell: 36,
@@ -198,6 +200,7 @@ export default {
             this.levelId = level.id;
             this.levelPad = ('0' + level.id).slice(-2);
             this.levelName = level.name;
+            this.chapterName = getChapter(level.chapter).name;
             this.par = level.par;
             this.isLast = level.id >= LEVEL_COUNT;
             this.showWin = false;
@@ -519,6 +522,15 @@ export default {
     font-size: 30rpx;
     font-weight: 700;
     color: #e0b062;
+}
+
+.hud-chapter {
+    margin-left: auto;
+    padding-left: 12rpx;
+    font-size: 19rpx;
+    letter-spacing: 2rpx;
+    color: #6f9f78;
+    flex-shrink: 0;
 }
 
 .hud-name {

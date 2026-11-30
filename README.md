@@ -1,7 +1,8 @@
 # 推箱子（uni-app + Vue3 + Vite）
 
 经典推箱子：只能推不能拉、一次只能推一个箱子、不能把箱子推进死角（除非那是目标点）。
-20 关由脚本生成并用 BFS 校验过最优步数，通关按步数评级，另有 8 个持久荣誉称号。
+**99 关、七章**，从 1 个箱子的入门关一路推到 5 个箱子的仓库迷宫；每关都用 A* 求出精确最优
+步数与最少推箱次数，通关按步数评级，另有 9 个持久荣誉称号。
 
 ## 目录说明
 
@@ -61,7 +62,7 @@ node tools/set-appid.cjs
 ## 关键文件
 
 - `src/utils/game-engine.js` 游戏引擎（移动 / 推箱 / 撤销 / 重玩 / 死角检测）
-- `src/utils/level-data.js` 20 关数据（每关 par 为 BFS 求得的最优步数）
+- `src/utils/level-data.js` 99 关数据（七章；每关 `par` 为 A* 求得的最优步数、`pushes` 为最优解里的推箱次数）
 - `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`）
 - `src/utils/honors.js` 荣誉称号判定
 - `src/pages/{index,levels,game,honors}` 首页 / 选关 / 对局 / 称号
@@ -70,10 +71,42 @@ node tools/set-appid.cjs
 ## 开发期脚本（`tools/`，不参与打包）
 
 ```bash
+node tools/gen-99.js            # 生成候选池 tools/pool.json，并自动选关写回 level-data
+node tools/select-levels.js     # 只按难度曲线重挑 99 关（改曲线时用，秒出）
+node tools/verify-play.mjs      # 用真实引擎回放最优解，抽查 15 关（加 all 跑全量）
 node tools/gen-brick.cjs        # 重新生成砖墙贴图（brick-tile.png / brick-tile.txt）
-node tools/gen-levels.js        # 生成候选关卡并按 BFS 求 par → tools/levels.json
-node tools/build-level-data.js  # 合并手写教学关，写回 src/utils/level-data.js
 node tools/set-appid.cjs        # 把本机 AppID 写进产物配置（见上文）
+```
+
+## 关卡设计
+
+参考 Microban 一类关卡集的形态：**棋盘小、墙体密、目标点常藏在凹槽里**，难度来自「先推哪个、
+从哪一侧推」，而不是靠堆箱子。
+
+| 章节 | 关卡 | 箱子 | 最优步数 | 推箱次数 |
+|---|---|---|---|---|
+| 入门 | 01–09 | 1–2 | 5–9 | 1–3 |
+| 上手 | 10–24 | 2 | 9–18 | 3–5 |
+| 进阶 | 25–41 | 2–3 | 12–20 | 5–10 |
+| 熟练 | 42–58 | 3–4 | 19–36 | 10–15 |
+| 困难 | 59–75 | 4 | 32–53 | 16–20 |
+| 专家 | 76–90 | 4 | 38–61 | 20–27 |
+| 大师 | 91–99 | 4 | 62–81 | 27–34 |
+
+生成流程（`tools/gen-99.js`）：
+
+1. 建房间骨架（厅堂 / 立柱 / 隔断房 / 内环 / 迷宫），地面必须连通；
+2. 布目标点（凹槽 / 直线 / 块状 / 散布），箱子先摆在目标点上；
+3. **反向拉箱**打散：反向序列倒过来就是一条合法解法，所以不会生成死关；
+4. 用 A*（走位距离 + 推箱，带角落死锁剪枝）求精确 `par` 与 `pushes`；
+5. 把候选池写到 `tools/pool.json`，再由 `tools/select-levels.js` 按难度曲线挑 99 关：
+   前 6 关只用 1 个箱子，之后逐章加箱子，最后 7 关保留全池最硬的关卡压轴。
+
+```bash
+node tools/gen-99.js                 # 生成候选池（约 10 分钟）并自动选关写入 level-data
+node tools/select-levels.js          # 只重挑关卡（改难度曲线时用，秒出）
+node tools/gen-99.js --dry           # 只看候选样本与分布，不写文件
+node tools/gen-99.js --tiers=6,7 --diag --scale=0.1   # 只跑高难度档位并看拒绝原因
 ```
 
 ## 视觉风格（经典 Sokoban 复古风）

@@ -2,30 +2,43 @@
     <view class="page">
         <view class="head">
             <view class="head-title">选择关卡</view>
-            <view class="head-desc">已通关 {{ cleared }} / {{ total }}，灰色关卡需要先过前一关</view>
+            <view class="head-desc">已通关 {{ cleared }} / {{ total }}，共 {{ sections.length }} 章，灰色关卡需要先过前一关</view>
         </view>
 
-        <view class="grid">
-            <view
-                v-for="item in levelList"
-                :key="item.id"
-                :class="['tile', item.locked ? 'locked' : '', item.cleared ? 'cleared' : '']"
-                hover-class="tile-on"
-                @tap="handleTap(item)"
-            >
-                <view class="tile-top">
-                    <text class="tile-no mono">{{ pad(item.id) }}</text>
-                    <text v-if="item.perfect" class="tile-star mono">PAR</text>
+        <view class="chapter" v-for="sec in sections" :key="sec.id">
+            <view class="chapter-head">
+                <view class="chapter-left">
+                    <text class="chapter-no mono">CH.{{ pad(sec.id) }}</text>
+                    <text class="chapter-name">{{ sec.name }}</text>
                 </view>
-                <view class="tile-name">{{ item.name }}</view>
-                <view class="tile-meta mono">{{ item.metaText }}</view>
+                <text class="chapter-count mono">{{ sec.cleared }}/{{ sec.total }}</text>
+            </view>
+            <view class="chapter-track">
+                <view class="chapter-fill" :style="'width:' + sec.percent + '%'"></view>
+            </view>
+
+            <view class="grid">
+                <view
+                    v-for="item in sec.levels"
+                    :key="item.id"
+                    :class="['tile', item.locked ? 'locked' : '', item.cleared ? 'cleared' : '']"
+                    hover-class="tile-on"
+                    @tap="handleTap(item)"
+                >
+                    <view class="tile-top">
+                        <text class="tile-no mono">{{ pad(item.id) }}</text>
+                        <text v-if="item.perfect" class="tile-star mono">PAR</text>
+                    </view>
+                    <view class="tile-name">{{ item.name }}</view>
+                    <view class="tile-meta mono">{{ item.metaText }}</view>
+                </view>
             </view>
         </view>
     </view>
 </template>
 
 <script>
-import { LEVELS, LEVEL_COUNT } from '@/utils/level-data';
+import { CHAPTERS, LEVELS, LEVEL_COUNT } from '@/utils/level-data';
 import { loadProgress, getLevelRecord } from '@/utils/progress-store';
 
 export default {
@@ -33,7 +46,7 @@ export default {
         return {
             total: LEVEL_COUNT,
             cleared: 0,
-            levelList: [],
+            sections: [],
         };
     },
 
@@ -49,31 +62,47 @@ export default {
         buildList() {
             const progress = loadProgress();
             let cleared = 0;
-            const list = LEVELS.map((level) => {
-                const record = getLevelRecord(progress, level.id);
-                const locked = level.id > progress.unlocked;
-                if (record) {
-                    cleared += 1;
-                }
-                let metaText = 'LOCKED';
-                if (record) {
-                    metaText = record.perfect
-                        ? '最优 ' + record.bestSteps + ' 步'
-                        : '最佳 ' + record.bestSteps + ' 步';
-                } else if (!locked) {
-                    metaText = '最优 ' + level.par + ' 步';
-                }
+
+            const sections = CHAPTERS.map((chapter) => {
+                const levels = LEVELS.filter((level) => level.chapter === chapter.id).map((level) => {
+                    const record = getLevelRecord(progress, level.id);
+                    const locked = level.id > progress.unlocked;
+                    if (record) {
+                        cleared += 1;
+                    }
+                    let metaText = 'LOCKED';
+                    if (record) {
+                        metaText = record.perfect
+                            ? '最优 ' + record.bestSteps + ' 步'
+                            : '最佳 ' + record.bestSteps + ' 步';
+                    } else if (!locked) {
+                        metaText = level.boxes + ' 箱 · 最优 ' + level.par + ' 步';
+                    }
+                    return {
+                        id: level.id,
+                        name: level.name,
+                        boxes: level.boxes,
+                        locked,
+                        cleared: Boolean(record),
+                        perfect: Boolean(record && record.perfect),
+                        metaText,
+                    };
+                });
+                const done = levels.filter((item) => item.cleared).length;
                 return {
-                    id: level.id,
-                    name: level.name,
-                    locked,
-                    cleared: Boolean(record),
-                    perfect: Boolean(record && record.perfect),
-                    metaText,
+                    id: chapter.id,
+                    name: chapter.name,
+                    from: chapter.from,
+                    to: chapter.to,
+                    total: levels.length,
+                    cleared: done,
+                    percent: levels.length ? Math.round((done / levels.length) * 100) : 0,
+                    levels,
                 };
             });
+
             this.cleared = cleared;
-            this.levelList = list;
+            this.sections = sections;
         },
 
         handleTap(item) {
@@ -94,7 +123,7 @@ export default {
 
 <style scoped>
 .head {
-    padding: 14rpx 6rpx 30rpx;
+    padding: 14rpx 6rpx 20rpx;
 }
 
 .head-title {
@@ -107,7 +136,57 @@ export default {
 .head-desc {
     margin-top: 12rpx;
     font-size: 23rpx;
+    line-height: 1.5;
     color: #7b828a;
+}
+
+.chapter {
+    margin-bottom: 26rpx;
+}
+
+.chapter-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 4rpx 4rpx 0;
+}
+
+.chapter-left {
+    display: flex;
+    align-items: baseline;
+}
+
+.chapter-no {
+    font-size: 18rpx;
+    letter-spacing: 2rpx;
+    color: #6f9f78;
+}
+
+.chapter-name {
+    margin-left: 14rpx;
+    font-size: 30rpx;
+    font-weight: 700;
+    color: #e6e3dc;
+}
+
+.chapter-count {
+    font-size: 20rpx;
+    color: #7b828a;
+}
+
+.chapter-track {
+    margin: 12rpx 4rpx 18rpx;
+    height: 6rpx;
+    border-radius: 999rpx;
+    background-color: #191b1e;
+    overflow: hidden;
+}
+
+.chapter-fill {
+    height: 100%;
+    border-radius: 999rpx;
+    background-image: linear-gradient(90deg, #b8452c, #e0b062);
+    transition: width 0.3s ease;
 }
 
 .grid {
