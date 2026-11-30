@@ -157,6 +157,8 @@ import { LEVEL_COUNT, getLevel, getChapter } from '@/utils/level-data';
 import { createGame } from '@/utils/game-engine';
 import { loadProgress, recordClear, getLevelRecord } from '@/utils/progress-store';
 import { evaluate } from '@/utils/honors';
+// 直接进对局页时也要过一遍解锁校验，避免绕过选关页（改 URL / 分享卡片）跳关
+import { isLevelLocked } from '@/utils/app-config';
 
 export default {
     data() {
@@ -190,6 +192,18 @@ export default {
 
     onLoad(query) {
         const id = Number(query && query.level) || 1;
+        // 正式玩法下拦住未解锁的关卡：提示后直接退回选关页；
+        // 测试模式（strictUnlock = false）里 isLevelLocked 恒为 false，可以随意跳关。
+        if (isLevelLocked(id, loadProgress().unlocked)) {
+            uni.showToast({
+                title: '先通关第 ' + (id - 1) + ' 关',
+                icon: 'none',
+            });
+            uni.redirectTo({
+                url: '/pages/levels/levels',
+            });
+            return;
+        }
         this.startLevel(id);
     },
 

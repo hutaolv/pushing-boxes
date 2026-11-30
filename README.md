@@ -59,8 +59,26 @@ node tools/set-appid.cjs
 
 真机预览和上传时，在开发者工具里打开（或切换到）`dist/build/mp-weixin`——那是压缩后的发布版代码。
 
+## 配置开关
+
+所有影响玩法的开关都集中在 `src/utils/app-config.js`，改一处即可切换行为，不用翻页面。
+
+```js
+const APP_CONFIG = {
+    // true  = 正式玩法，必须通关前一关才能解锁下一关（默认）
+    // false = 测试模式，99 关全部直接可玩，方便验收后面关卡的难度曲线
+    strictUnlock: true,
+};
+```
+
+改成 `strictUnlock: false` 后重新编译，选关页会顶出 `TEST MODE · 关卡顺序校验已关闭` 角标，
+所有关卡都可点；首页「继续」按钮也会自动跳到第一个还没通关的关卡。
+判定逻辑统一走 `isLevelLocked(levelId, progress.unlocked)`，选关页和对局页都用它，
+所以对局页也无法通过改 URL / 分享卡片跳过未解锁关卡。
+
 ## 关键文件
 
+- `src/utils/app-config.js` 全局配置开关（关卡解锁策略）
 - `src/utils/game-engine.js` 游戏引擎（移动 / 推箱 / 撤销 / 重玩 / 死角检测）
 - `src/utils/level-data.js` 99 关数据（七章；每关 `par` 为 A* 求得的最优步数、`pushes` 为最优解里的推箱次数）
 - `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`）

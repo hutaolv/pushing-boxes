@@ -2,7 +2,9 @@
     <view class="page">
         <view class="head">
             <view class="head-title">选择关卡</view>
-            <view class="head-desc">已通关 {{ cleared }} / {{ total }}，共 {{ sections.length }} 章，灰色关卡需要先过前一关</view>
+            <!-- 文案跟着 app-config 里的 strictUnlock 走：正式玩法提示要按顺序解锁，测试模式提示全开放 -->
+            <view class="head-desc">已通关 {{ cleared }} / {{ total }}，共 {{ sections.length }} 章，{{ strictUnlock ? '灰色关卡需要先过前一关' : '测试模式下全部关卡可直接进入' }}</view>
+            <view v-if="!strictUnlock" class="test-tag mono">TEST MODE · 关卡顺序校验已关闭</view>
         </view>
 
         <view class="chapter" v-for="sec in sections" :key="sec.id">
@@ -40,6 +42,8 @@
 <script>
 import { CHAPTERS, LEVELS, LEVEL_COUNT } from '@/utils/level-data';
 import { loadProgress, getLevelRecord } from '@/utils/progress-store';
+// 关卡是否锁定统一由配置开关决定，页面里不再自己写 level.id > progress.unlocked 这种硬逻辑
+import { isStrictUnlock, isLevelLocked } from '@/utils/app-config';
 
 export default {
     data() {
@@ -47,6 +51,8 @@ export default {
             total: LEVEL_COUNT,
             cleared: 0,
             sections: [],
+            // 当前是否为「必须按顺序通关」的正式玩法，模板据此切换提示文案
+            strictUnlock: isStrictUnlock(),
         };
     },
 
@@ -63,10 +69,14 @@ export default {
             const progress = loadProgress();
             let cleared = 0;
 
+            // 配置开关可能被热更新改过，每次进页面都同步一次，避免沿用上次的旧值
+            this.strictUnlock = isStrictUnlock();
+
             const sections = CHAPTERS.map((chapter) => {
                 const levels = LEVELS.filter((level) => level.chapter === chapter.id).map((level) => {
                     const record = getLevelRecord(progress, level.id);
-                    const locked = level.id > progress.unlocked;
+                    // 测试模式下这里恒为 false，所有关卡都可点
+                    const locked = isLevelLocked(level.id, progress.unlocked);
                     if (record) {
                         cleared += 1;
                     }
@@ -106,6 +116,7 @@ export default {
         },
 
         handleTap(item) {
+            // 锁定关卡在正式玩法下才会出现；这里再兜一次底，防止误触进入对局页
             if (item.locked) {
                 uni.showToast({
                     title: '先通关第 ' + (item.id - 1) + ' 关',
@@ -138,6 +149,18 @@ export default {
     font-size: 23rpx;
     line-height: 1.5;
     color: #7b828a;
+}
+
+/* 测试模式角标：只有 strictUnlock 关掉时才渲染，提醒当前不是正式解锁规则 */
+.test-tag {
+    display: inline-block;
+    margin-top: 14rpx;
+    padding: 4rpx 12rpx;
+    border-radius: 6rpx;
+    font-size: 18rpx;
+    letter-spacing: 1rpx;
+    color: #201a10;
+    background-color: #e0b062;
 }
 
 .chapter {

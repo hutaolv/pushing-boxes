@@ -74,8 +74,10 @@
 
 <script>
 import { LEVEL_COUNT } from '@/utils/level-data';
-import { loadProgress } from '@/utils/progress-store';
+import { loadProgress, getLevelRecord } from '@/utils/progress-store';
 import { summarize, evaluate } from '@/utils/honors';
+// 首页的「继续」按钮在测试模式下不按解锁进度走，需要知道当前是不是测试模式
+import { isStrictUnlock } from '@/utils/app-config';
 
 const RULES = [
     {
@@ -126,9 +128,24 @@ export default {
             });
 
             const allCleared = summary.cleared >= LEVEL_COUNT;
+
+            // 测试模式下进度里的 unlocked 不代表「该从哪继续」（可以跳着通关），
+            // 改成从第 1 关往后找第一个还没通关的关卡；全通时沿用最后一关。
+            let testContinue = LEVEL_COUNT;
+            if (!isStrictUnlock()) {
+                for (let id = 1; id <= LEVEL_COUNT; id += 1) {
+                    if (!getLevelRecord(progress, id)) {
+                        testContinue = id;
+                        break;
+                    }
+                }
+            }
+
             const continueLevel = allCleared
                 ? LEVEL_COUNT
-                : Math.min(Math.max(progress.unlocked, 1), LEVEL_COUNT);
+                : isStrictUnlock()
+                  ? Math.min(Math.max(progress.unlocked, 1), LEVEL_COUNT)
+                  : testContinue;
 
             let label = '从第 1 关开始';
             if (allCleared) {
