@@ -13,6 +13,8 @@
  * 由 tools/select-levels.js 按难度曲线挑选并写回本文件。
  * 修改地图后必须重跑这两个脚本，否则 par 与评分会失真。
  */
+// 章节表：只描述分组与关卡区间，难度实际体现在 par / pushes 的递增曲线上。
+// from / to 必须和下面 LEVELS 里的 chapter 字段保持一致，选关页是按 chapter 分组的。
 const CHAPTERS = [
     { id: 1, name: '入门', from: 1, to: 9 },
     { id: 2, name: '上手', from: 10, to: 24 },
@@ -23,7 +25,10 @@ const CHAPTERS = [
     { id: 7, name: '大师', from: 91, to: 99 }
 ];
 
+// 关卡表：顺序即游戏顺序，数组下标 + 1 就是关卡号（id 必须与下标对齐）。
+// 每个对象都是「一关」，map 用字符画表达地形，便于肉眼核对与手改。
 const LEVELS = [
+    // ===== 第 1 章 · 入门（1-9 关）：1 个箱子，教规则 =====
     {
         id: 1,
         name: '第一推',
@@ -172,6 +177,7 @@ const LEVELS = [
             '########',
         ],
     },
+    // ===== 第 2 章 · 上手（10-24 关）：2 箱，开始有绕路 =====
     {
         id: 10,
         name: '分道',
@@ -435,6 +441,7 @@ const LEVELS = [
             '#########',
         ],
     },
+    // ===== 第 3 章 · 进阶（25-41 关）：3 箱，走廊收窄 =====
     {
         id: 25,
         name: '双重门',
@@ -740,6 +747,7 @@ const LEVELS = [
             '#########',
         ],
     },
+    // ===== 第 4 章 · 熟练（42-58 关）：3 箱，多目标排序 =====
     {
         id: 42,
         name: '四箱入库',
@@ -1058,6 +1066,7 @@ const LEVELS = [
             '##########',
         ],
     },
+    // ===== 第 5 章 · 困难（59-75 关）：4 箱，长距离调度 =====
     {
         id: 59,
         name: '迷宫入口',
@@ -1390,6 +1399,7 @@ const LEVELS = [
             '##########',
         ],
     },
+    // ===== 第 6 章 · 专家（76-90 关）：4 箱，多房间 =====
     {
         id: 76,
         name: '深仓',
@@ -1686,6 +1696,7 @@ const LEVELS = [
             '##########',
         ],
     },
+    // ===== 第 7 章 · 大师（91-99 关）：4-5 箱，压轴 =====
     {
         id: 91,
         name: '大师之门',
@@ -1871,8 +1882,14 @@ const LEVELS = [
     },
 ];
 
+// 关卡总数：各处（进度、称号、HUD）都以它为准，不要再写死 99
 const LEVEL_COUNT = LEVELS.length;
 
+/**
+ * 按关卡号取关卡。
+ * 找不到时退化成第 1 关而不是抛错：分享链接/手改 URL 传了越界值时，
+ * 至少还能进游戏，不至于白屏。
+ */
 function getLevel(id) {
     const index = Number(id);
     for (let i = 0; i < LEVELS.length; i += 1) {
@@ -1883,6 +1900,7 @@ function getLevel(id) {
     return LEVELS[0];
 }
 
+/** 按章节 id 取章节信息，对局页 HUD 用它显示章节名；找不到同样退回第 1 章 */
 function getChapter(chapterId) {
     const index = Number(chapterId);
     for (let i = 0; i < CHAPTERS.length; i += 1) {

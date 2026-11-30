@@ -44,6 +44,7 @@ pool.forEach((c) => {
 });
 
 const sorted = pool.slice().sort((a, b) => a.metric - b.metric || a.par - b.par);
+// used 记录已选候选在 sorted 里的下标（而不是对象本身），避免同分关卡被重复挑中
 const used = new Set();
 const picked = [];
 
@@ -60,11 +61,15 @@ const hardest = sorted
     .filter((c) => c.boxes === 4 && c.pushes >= 29)
     .slice(-7);
 const reserved = new Set(hardest);
+// 第 92 关（下标 91）之后直接按预留顺序落位，不再走曲线挑选
 const LAST_HARD_FROM = 92;
 
+// MIN / MAX 取自候选池真实难度区间，保证曲线贴合池子而不是拍脑袋定数字
 const MIN = sorted[0].metric;
 const MAX = sorted[sorted.length - 1].metric;
+// 前段允许挑选的上限：比最硬牌低 2，留出递增余量
 const capMetric = hardest[0].metric - 2;
+// 已选关卡的难度，用于「不得明显回落」的约束
 let lastMetric = -Infinity;
 
 for (let i = 0; i < 99; i += 1) {
@@ -74,14 +79,17 @@ for (let i = 0; i < 99; i += 1) {
         continue;
     }
 
+    // t 是进度比例，1.45 次幂让前段平缓、后段陡峭（前期别劝退，后期要有压迫感）
     const t = i / 98;
     const target = MIN + (MAX - MIN) * Math.pow(t, 1.45);
     const wantBoxes = planBoxes(i);
 
+    // 把「难度贴合目标 + 箱子数接近计划」合成一个排序分数，挑分数最小的
     const ranked = [];
     for (let k = 0; k < sorted.length; k += 1) {
         const c = sorted[k];
         if (used.has(k) || reserved.has(c)) continue;
+        // 箱子数偏差按 4 倍计分：差 2 个箱子（penalty 8）直接不进候选
         const boxPenalty = c.boxes === wantBoxes ? 0 : Math.abs(c.boxes - wantBoxes) * 4;
         if (boxPenalty >= 8) continue;
         // 给最后 7 关的“压轴牌”留出上升空间，避免末尾反而变简单
@@ -91,6 +99,7 @@ for (let i = 0; i < 99; i += 1) {
     }
     ranked.sort((a, b) => a.diff - b.diff);
 
+    // 先取「不比上一关简单」的最佳候选；实在没有才退而取最接近的（允许小幅回落）
     const pickFrom = ranked.filter((r) => r.c.metric >= lastMetric - 1) [0] || ranked[0];
     if (!pickFrom) {
         console.log('候选不足，停在第 ' + (i + 1) + ' 关');

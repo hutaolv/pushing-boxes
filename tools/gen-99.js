@@ -350,7 +350,18 @@ function pickGoals(rng, grid, w, h, count, pattern) {
 }
 
 // ---------------------------------------------------------------- 反向拉箱
+/**
+ * 从「所有箱子都在目标点上」的已完成状态出发，反向把箱子拉散。
+ *
+ * 反向操作 = 玩家站在箱子前面把箱子往自己这边拉一格，这在一局正常游戏里是非法的，
+ * 但把整个反向序列倒过来读，就是一条合法解法 —— 这样能保证生成出来的关卡一定有解，
+ * 不用先生成再反复试解。
+ *
+ * @param {number} pulls 计划拉多少步（越多越难）
+ * @returns {{boxes:number[], player:number}|null} 拉不动或拉得太少时返回 null 丢弃本次
+ */
 function pullApart(rng, grid, w, h, goals, pulls) {
+    // 箱子从目标点出发，pulled 记录每个箱子被拉了几次（用于限流，避免单个箱子被拉穿）
     const boxes = goals.map((g) => ({ cell: g, goal: g, pulled: 0 }));
     const boxCells = new Set(goals);
     const free = floorCells(grid).filter((i) => !boxCells.has(i));
@@ -360,9 +371,11 @@ function pullApart(rng, grid, w, h, goals, pulls) {
     let done = 0;
     let lastBox = -1;
     let lastDir = -1;
+    // 方向取反的查表：0/1 上下互反，2/3 左右互反，用来抑制「拉出去又拉回来」的空转
     const opposite = [1, 0, 3, 2];
 
     while (done < pulls) {
+        // 每步都重算玩家可达区域：箱子位置变了，能站的位置也跟着变
         const { seen } = reachable(grid, w, h, boxCells, player);
         const moves = [];
         boxes.forEach((box, bi) => {
@@ -387,6 +400,8 @@ function pullApart(rng, grid, w, h, goals, pulls) {
         });
         if (!moves.length) break;
 
+        // 加权随机：每一步的权重决定「往哪个方向拉」，不是纯 random，
+        // 否则箱子容易在目标点附近打转，生成出来的关卡看着乱但推两下就通关。
         const perBoxCap = Math.max(2, Math.round((pulls / boxes.length) * 1.6));
         let total = 0;
         const weights = moves.map((m) => {
@@ -400,8 +415,10 @@ function pullApart(rng, grid, w, h, goals, pulls) {
             let weight = nd > dist ? 3.4 : 0.5;
             if (box.cell === box.goal) weight += 2;
             weight += rng.next() * 1.1;
+            // 同一个箱子刚被拉过：反向拉回去大幅降权，同方向小幅降权，减少来回振荡
             if (m.bi === lastBox && m.d === opposite[lastDir]) weight *= 0.08;
             else if (m.bi === lastBox && m.d === lastDir) weight *= 0.6;
+            // 超过单箱上限后降权，让箱子分散开而不是全堆在一处
             if (box.pulled >= perBoxCap) weight *= 0.3;
             total += weight;
             return weight;
@@ -428,8 +445,10 @@ function pullApart(rng, grid, w, h, goals, pulls) {
         done += 1;
     }
 
+    // 拉得不够（不足计划 70%）说明这个布局太挤，直接丢弃，不要勉强凑数
     if (done < Math.ceil(pulls * 0.7)) return null;
 
+    // 至少要有 2 个箱子离开目标点，否则开局就是接近完成的状态，太简单
     const offGoal = boxes.filter((b) => b.cell !== b.goal).length;
     if (offGoal < Math.min(2, boxes.length)) return null;
 
@@ -484,6 +503,10 @@ class MinHeap {
     }
 }
 
+/**
+ * 死角判定：不在目标点上、且上下左右里有相邻两边是墙 → 箱子再也推不出来。
+ * 只判最直观的墙角型，A* 里做剪枝用；更复杂的连锁死锁不处理（会由 nodeLimit 兜住）。
+ */
 function isDeadCorner(grid, w, h, cell, goalSet) {
     if (goalSet.has(cell)) return false;
     const x = cell % w;
@@ -495,11 +518,22 @@ function isDeadCorner(grid, w, h, cell, goalSet) {
     return (up && left) || (up && right) || (down && left) || (down && right);
 }
 
+/**
+ * A* 求精确最优解，返回 { par: 最少移动步数, pushes: 最少推箱次数 }。
+ *
+ * 状态 = 玩家位置 + 箱子集合（箱子排序后拼 key，消除顺序差异）。
+ * cost 用「移动步数」而不是推箱次数，因为游戏里 par 统计的是走格数；
+ * 启发式是每个箱子到最近目标点的曼哈顿距离之和 —— 这一步至少要走这么多格，
+ * 所以可采纳（admissible），A* 求出来的就是真正的最优。
+ *
+ * @param {number} nodeLimit 展开节点上限，超过就放弃本题（返回 null），避免生成时卡死
+ */
 function solveOptimal(grid, w, h, goals, boxes, player, nodeLimit) {
     const goalList = goals.slice().sort((a, b) => a - b);
     const goalKey = goalList.join(',');
     const goalSet = new Set(goalList);
     const startBoxes = boxes.slice().sort((a, b) => a - b);
+    // 起始就已完成：反向拉箱没拉动，这种局面没有意义，直接给 0 让上层丢弃
     if (startBoxes.join(',') === goalKey) return { par: 0, pushes: 0 };
 
     const goalX = goalList.map((g) => g % w);
@@ -563,6 +597,8 @@ function solveOptimal(grid, w, h, goals, boxes, player, nodeLimit) {
             }
         }
 
+        // 先把玩家可达区域用 BFS 算一遍（walk = 从玩家出发走多少步到该格），
+        // 这样枚举「推哪个箱子」时只看两个条件：站得到箱子后面、箱子前面是空地。
         for (let bi = 0; bi < node.boxes.length; bi += 1) {
             const box = node.boxes[bi];
             const bx = box % w;
@@ -580,12 +616,14 @@ function solveOptimal(grid, w, h, goals, boxes, player, nodeLimit) {
                 if (tx <= 0 || ty <= 0 || tx >= w - 1 || ty >= h - 1) continue;
                 const target = ty * w + tx;
                 if (grid[target] !== 1 || boxSet.has(target)) continue;
+                // 推进死角的状态直接剪掉：这种局面永远不可能通关
                 if (isDeadCorner(grid, w, h, target, goalSet)) continue;
 
                 const next = node.boxes.slice();
                 next[bi] = target;
                 next.sort((a, b) => a - b);
                 const nk = box + '#' + next.join(',');
+                // 代价 = 走过去推的步数 + 推这一下，和游戏内「每格算 1 步」的口径一致
                 const cost = node.cost + walk[stand] + 1;
                 const prev = seen.get(nk);
                 if (prev !== undefined && prev <= cost) continue;
@@ -600,10 +638,13 @@ function solveOptimal(grid, w, h, goals, boxes, player, nodeLimit) {
             }
         }
     }
+    // 搜到上限还没解出来：这是「超时」，不是「无解」，上层按难处理丢弃
     return null;
 }
 
 // ---------------------------------------------------------------- 生成候选
+// 难度档（tier）：每一档限定棋盘尺寸、箱子数、拉箱步数、推箱下限和可用的骨架/目标样式。
+// 生成时按 quota 从各档攒够候选池，再由 select-levels.js 按曲线挑 99 关。
 const TIERS = [
     {
         quota: 46,
@@ -725,6 +766,10 @@ function pickPlayerStart(rng, grid, w, h, boxes, from, goals) {
     return best;
 }
 
+/**
+ * 生成一个候选关卡：骨架 → 目标点 → 反向拉箱 → 下界预筛 → A* 求解 → 各项门槛检查。
+ * 任何一步不合格就返回 null，由主循环换随机序列重试（生成靠"多试几次"而不是靠调参）。
+ */
 function buildCandidate(rng, tier) {
     const size = rng.pick(tier.size);
     const w = size[0];
@@ -772,16 +817,20 @@ function buildCandidate(rng, tier) {
         return null;
     }
 
+    // 玩家起点：尽量离所有箱子都远，避免开局一伸手就完成一个箱子
     const start = pickPlayerStart(rng, grid, w, h, pulled.boxes, pulled.player, goals);
+    // nodeLimit 给得比较宽松（32 万次展开），求解失败的候选直接丢弃
     const solved = solveOptimal(grid, w, h, goals, pulled.boxes, start, 320000);
     if (!solved || solved.par < 2) {
         STATS.unsolved += 1;
         return null;
     }
+    // 推箱次数不够 = 难度不够，即使步数达标也不要
     if (solved.pushes < tier.minPushes) {
         STATS.lowPush += 1;
         return null;
     }
+    // par 过长会拖垮对局页的格子尺寸和玩家耐心，按档位上限截掉
     if (solved.par > tier.maxPar) {
         STATS.badPar += 1;
         return null;
@@ -802,6 +851,10 @@ function buildCandidate(rng, tier) {
     };
 }
 
+/**
+ * 去重指纹：抹掉玩家和箱子，只留「墙 + 目标点」的地形。
+ * 同一张地形配不同箱子摆法算同一关，避免候选池里出现大量换汤不换药的题。
+ */
 function fingerprint(candidate) {
     return candidate.rows.join('\n').replace(/[@+]/g, ' ').replace(/\$/g, ' ');
 }
@@ -815,9 +868,11 @@ const startedAt = Date.now();
 
 TIERS.forEach((tier, ti) => {
     if (ONLY.length && ONLY.indexOf(ti + 1) < 0) return;
+    // SCALE 用于调试（--scale=0.1 只生成一成的候选，快速验证改动）
     const quota = Math.max(1, Math.round(tier.quota * SCALE));
     let got = 0;
     let tierAttempts = 0;
+    // 每档最多尝试 quota*80 次：难度越高越难生成，但也要防止死循环
     const cap = quota * 80;
 
     while (got < quota && tierAttempts < cap) {
@@ -828,6 +883,7 @@ TIERS.forEach((tier, ti) => {
         const fp = fingerprint(candidate);
         if (seenPrints.has(fp)) continue;
         seenPrints.add(fp);
+        // score 是给选关脚本用的粗难度排序，公式改动要同步 select-levels.js 的注释
         candidate.score = candidate.pushes * 10 + candidate.par + candidate.boxes * 20;
         candidate.tier = ti + 1;
         pool.push(candidate);
@@ -853,6 +909,8 @@ TIERS.forEach((tier, ti) => {
     }
 });
 
+// 候选池落盘：只保留选关需要的字段（rows/par/pushes/boxes/score/tier/style），
+// 仓库里不提交 pool.json（已 gitignore），随用随生成。
 fs.writeFileSync(
     path.join(__dirname, 'pool.json'),
     JSON.stringify(

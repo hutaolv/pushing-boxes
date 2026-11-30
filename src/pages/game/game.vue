@@ -1,5 +1,6 @@
 <template>
     <view class="game-page" :style="pageStyle">
+        <!-- HUD：关卡信息 + 四个计数（步数 / 推箱 / 最佳 / 撤销） -->
         <view class="hud">
             <view class="hud-head">
                 <text class="hud-key mono">LEVEL</text>
@@ -27,6 +28,7 @@
             </view>
         </view>
 
+        <!-- 棋盘：所有格子绝对定位，移动靠 CSS transition 补间，所以不需要 canvas -->
         <view class="board-wrap">
             <view
                 class="board"
@@ -34,20 +36,24 @@
                 @touchstart="onTouchStart"
                 @touchend="onTouchEnd"
             >
+                <!-- 静态层：墙 / 地板 / 目标点，每局只算一次，不随移动变化 -->
                 <view v-for="cell in cells" :key="cell.key" class="cell" :style="cell.style">
                     <view v-if="cell.wall" class="wall tile-wall"></view>
                     <view v-else class="floor">
                         <view class="floor-face tile-floor"></view>
+                        <!-- covered 表示这个目标点上已经有箱子，白圈会被压暗 -->
                         <view v-if="cell.goal" :class="['goal', cell.covered ? 'covered' : '']"></view>
                     </view>
                 </view>
 
+                <!-- 动态层：箱子。onGoal 时换成金色描边，一眼看出哪些已就位 -->
                 <view v-for="box in boxes" :key="box.id" class="crate" :style="box.style">
                     <view :class="['tile-crate', box.onGoal ? 'done' : '']">
                         <view class="tile-crate-band"></view>
                     </view>
                 </view>
 
+                <!-- 玩家小人：十几层纯 CSS 拼出来的搬运工，改动时注意各部件的百分比定位 -->
                 <view class="player" :style="playerStyle">
                     <view class="walker">
                         <view class="w-shadow"></view>
@@ -68,13 +74,16 @@
             </view>
         </view>
 
+        <!-- 提示行：卡死角时优先显示警告，否则提示可以滑动操作，两个文案互斥 -->
         <view class="tips">
             <text v-if="stuckHint" class="stuck mono">! 有箱子卡进死角了，撤销一步</text>
             <text v-else class="swipe mono">也可以在棋盘上滑动</text>
         </view>
 
+        <!-- 操作区：十字方向键 + 撤销 / 重玩 -->
         <view class="controls">
             <view class="pad">
+                <!-- 九宫格里四个角是占位槽，中间是箱子图案，四边才是方向键 -->
                 <view class="pad-slot"></view>
                 <view class="key" hover-class="key-on" @tap="handleMove(-1, 0)">
                     <view class="tri tri-up"></view>
@@ -97,6 +106,7 @@
             </view>
 
             <view class="actions">
+                <!-- 没有可撤销步骤时置灰并拦截点击（逻辑里 handleUndo 也会 return） -->
                 <view :class="['action', canUndo ? '' : 'disabled']" hover-class="action-on" @tap="handleUndo">
                     <text class="act-icon">↺</text>
                     <text class="act-label mono">撤销</text>
@@ -108,8 +118,10 @@
             </view>
         </view>
 
+        <!-- 通关弹窗：遮罩是全局最高层（z-index 50），否则棋盘的绝对定位元素会穿透到卡片上面 -->
         <view v-if="showWin" class="mask">
             <view class="win-card">
+                <!-- 评级：S = 达到最优步数，A = ≤125%，其余 B -->
                 <view :class="['grade', gradeClass]">{{ grade }}</view>
                 <view class="win-title mono">LEVEL {{ levelPad }} CLEARED</view>
                 <view class="win-comment">{{ winComment }}</view>
@@ -129,6 +141,7 @@
                     </view>
                 </view>
 
+                <!-- 只有本次通关新解锁的称号才会出现在这里 -->
                 <view v-if="newHonors.length" class="new-honor">
                     <view class="new-honor-title mono">NEW TITLE</view>
                     <view class="new-honor-item" v-for="honor in newHonors" :key="honor.key">
@@ -164,16 +177,21 @@ export default {
     data() {
         return {
             total: LEVEL_COUNT,
+            // 当前关卡（1 起），重置 / 切关都会同步改这几个展示字段
             levelId: 1,
             levelPad: '01',
             levelName: '',
             chapterName: '',
             par: 0,
             bestText: '--',
+            // cell 是单格像素边长，computeLayout() 里按窗口大小算出来，
+            // 棋盘和每个格子都用绝对定位 + 这个值拼 style 字符串
             cell: 36,
+            // 页面高度写死成 windowHeight：100vh 在小程序里包含导航栏，H5 下会把底部按钮挤出屏幕
             pageStyle: '',
             boardStyle: '',
             playerStyle: '',
+            // cells 是静态地形（墙/地板/目标），boxes/player 是动态层，分开渲染减少重排
             cells: [],
             boxes: [],
             steps: 0,
@@ -185,6 +203,7 @@ export default {
             grade: '',
             gradeClass: 'grade-b',
             winComment: '',
+            // 本次通关新解锁的称号，通关弹窗里展示一次，不持久化
             newHonors: [],
             isLast: false,
         };
@@ -208,6 +227,10 @@ export default {
     },
 
     methods: {
+        /**
+         * 载入某一关并重建对局对象。
+         * 「下一关」不跳页面而是原地 startLevel，避免页面栈越堆越深（最多 10 层会跳不动）。
+         */
         startLevel(id) {
             const level = getLevel(id);
             this.game = createGame(level);
@@ -231,6 +254,11 @@ export default {
             this.render();
         },
 
+        /**
+         * 按窗口尺寸算格子边长。
+         * 横向扣掉 40px 页面留白，纵向扣掉 HUD + 提示 + 方向键的固定高度（366px），
+         * 再取横纵较小的那个，保证棋盘不会被裁；夹在 22~58px 之间避免超小屏/超大屏失真。
+         */
         computeLayout() {
             let info = {};
             try {
@@ -252,10 +280,16 @@ export default {
                 'width:' + cell * this.game.width + 'px;height:' + cell * this.game.height + 'px;';
         },
 
+        /**
+         * 把引擎状态刷成视图数据。
+         * 每次移动 / 撤销 / 重玩都整体重建 cells（量级几十个，代价可接受），
+         * 换来的是「视图永远等于引擎状态」，不需要手工维护局部更新。
+         */
         render() {
             const game = this.game;
             const state = game.getState();
             const cell = this.cell;
+            // 先把箱子位置做成 hash，判断目标点是否被压住时 O(1) 查询
             const boxSet = {};
             state.boxes.forEach((box) => {
                 boxSet[box.row + ',' + box.col] = true;
@@ -317,6 +351,11 @@ export default {
             this.stuckHint = this.detectStuck(state.boxes);
         },
 
+        /**
+         * 死角预判：箱子不在目标点上，且同一方向的两侧都是墙 → 已经推不出来了。
+         * 这里只覆盖最直观的「墙角死锁」，复杂的连锁死锁不检测（引擎允许玩家踩坑再撤销），
+         * 所以它只用来弹一句提示，不影响任何规则。
+         */
         detectStuck(boxes) {
             const game = this.game;
             for (let i = 0; i < boxes.length; i += 1) {
@@ -335,6 +374,11 @@ export default {
             return false;
         },
 
+        /**
+         * 单步操作入口：按钮和滑动手势共用。
+         * 失败分两种：撞墙静默（震动一下即可，玩家自己看得出来），
+         * 「两个箱子挨着」才给文案提示——这种情况不看提示会以为点击失效。
+         */
         handleMove(dr, dc) {
             if (!this.game || this.showWin) {
                 return;
@@ -354,6 +398,7 @@ export default {
         },
 
         handleUndo() {
+            // 通关弹窗显示期间锁住操作，否则玩家能在弹窗背后把局面改掉
             if (!this.game || this.showWin) {
                 return;
             }
@@ -363,6 +408,7 @@ export default {
             this.render();
         },
 
+        /** 重玩：引擎重置后整屏重画，通关弹窗一并收掉 */
         handleRestart() {
             if (!this.game) {
                 return;
@@ -371,6 +417,11 @@ export default {
             this.render();
         },
 
+        /**
+         * 通关结算。
+         * 评级只跟步数有关：≤ par 是 S，≤ 125% par 是 A，其余 B。
+         * 称号用「结算前后各算一次快照」求差集，只把本次新解锁的拿出来展示。
+         */
         handleWin() {
             const steps = this.steps;
             const par = this.par;
@@ -387,6 +438,7 @@ export default {
                 comment = '利落搬运 · 离最优只差一点';
             }
 
+            // before：结算前已解锁的称号 key 集合；recordClear 之后再算一次，差集就是「本次新增」
             const before = evaluate(loadProgress(), LEVEL_COUNT)
                 .filter((item) => item.unlocked)
                 .map((item) => item.key);
@@ -413,6 +465,7 @@ export default {
             this.buzz();
         },
 
+        /** 弹窗里的「再玩一次」：只重置局面，不退出当前关 */
         handleReplay() {
             this.game.restart();
             this.showWin = false;
@@ -420,6 +473,10 @@ export default {
             this.render();
         },
 
+        /**
+         * 「下一关」：最后一关通完直接去称号墙，否则原地切关（不压新页面栈）。
+         * 正式玩法下 recordClear 已经把 unlocked 推到 id+1，所以这里不会被解锁校验拦住。
+         */
         handleNext() {
             if (this.isLast) {
                 uni.redirectTo({
@@ -430,12 +487,18 @@ export default {
             this.startLevel(this.levelId + 1);
         },
 
+        /**
+         * 返回选关页。
+         * 用 redirectTo 而不是 navigateBack：从首页直接「继续」进来时页面栈里没有选关页，
+         * navigateBack 会退到首页，和按钮文案不符。
+         */
         handleBack() {
             uni.redirectTo({
                 url: '/pages/levels/levels',
             });
         },
 
+        /** 记录滑动起点，真正的方向判定放到 onTouchEnd（需要位移量） */
         onTouchStart(event) {
             const touch = event.touches && event.touches[0];
             if (!touch) {
@@ -444,6 +507,11 @@ export default {
             this.touchStart = { x: touch.clientX, y: touch.clientY };
         },
 
+        /**
+         * 滑动转方向。
+         * 24px 以下视为误触（点击也会产生微小位移），超过阈值后按「横竖哪个位移大」取主轴，
+         * 保证斜着划也能走一步，不会因为判断严格而漏操作。
+         */
         onTouchEnd(event) {
             if (!this.touchStart) {
                 return;
@@ -467,6 +535,7 @@ export default {
             }
         },
 
+        /** 轻提示，1.5 秒内只弹一次：连续撞箱子时不至于叠一排 toast */
         hint(text) {
             const now = Date.now();
             if (this.lastHintAt && now - this.lastHintAt < 1500) {
@@ -499,6 +568,8 @@ export default {
 </script>
 
 <style scoped>
+/* 整页竖向弹性布局：HUD 顶部、棋盘居中吃掉剩余空间、操作区固定底部。
+   高度由 pageStyle 写成 px（windowHeight），避免 100vh 把底部按钮挤出屏幕。 */
 .game-page {
     height: 100vh;
     padding: 16rpx 20rpx 24rpx;
@@ -591,6 +662,7 @@ export default {
 }
 
 /* ---------- 棋盘 ---------- */
+/* 棋盘外框是「木框 + 内阴影」，坐标全部由 style 字符串给出，这里只管观感 */
 
 .board-wrap {
     margin: auto 0;
@@ -958,6 +1030,7 @@ export default {
 }
 
 /* ---------- 通关弹窗 ---------- */
+/* z-index 必须高于棋盘里的绝对定位元素（box/player 自带层级），否则卡片会被小人穿透 */
 
 .mask {
     position: fixed;

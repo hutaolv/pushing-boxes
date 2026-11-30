@@ -1,5 +1,6 @@
 <template>
     <view class="page">
+        <!-- 首屏标题区：砖墙压条是全局贴图 .tile-wall 复用的 -->
         <view class="hero">
             <view class="kicker mono">SOKOBAN · 只能推，不能拉</view>
             <view class="title">推箱子</view>
@@ -7,6 +8,7 @@
             <view class="subtitle">把所有木箱推到目标点上，一步也别浪费。</view>
         </view>
 
+        <!-- 图例：直接用棋盘同款贴图，让玩家进对局页前就知道每种元素长什么样 -->
         <view class="legend">
             <view class="legend-item">
                 <view class="swatch swatch-wall tile-wall"></view>
@@ -32,6 +34,7 @@
             </view>
         </view>
 
+        <!-- 进度卡：通关数 + 主按钮。按钮文案由 JS 算好（从第 1 关 / 继续第 N 关 / 重温最后一关） -->
         <view class="progress-card panel">
             <view class="progress-head">
                 <text class="progress-label mono">CLEARED</text>
@@ -44,6 +47,7 @@
             <view v-if="allCleared" class="all-clear mono">ALL LEVELS CLEARED · 去称号墙看看</view>
         </view>
 
+        <!-- 两个入口：关卡选择 / 称号墙 -->
         <view class="entry-row">
             <view class="entry panel" @tap="handleLevels">
                 <view class="entry-title">关卡选择</view>
@@ -57,6 +61,7 @@
             </view>
         </view>
 
+        <!-- 规则说明：RULES 常量驱动，改文案只改数据不动模板 -->
         <view class="rules panel">
             <view class="rules-title">游戏规则</view>
             <view class="rule" v-for="(item, index) in rules" :key="item.key">
@@ -116,6 +121,10 @@ export default {
     },
 
     methods: {
+        /**
+         * 首页所有数字都从本地进度现算，不做缓存字段，避免出现「删档后首页还显示旧数据」。
+         * onShow 触发：从对局页返回时能立即看到进度变化。
+         */
         refresh() {
             const progress = loadProgress();
             const summary = summarize(progress, LEVEL_COUNT);
@@ -162,6 +171,7 @@ export default {
             this.allCleared = allCleared;
         },
 
+        /** 主按钮：跳到 continueLevel（正式玩法是下一个未解锁关，测试模式是第一个没通的关） */
         handleContinue() {
             uni.navigateTo({
                 url: '/pages/game/game?level=' + this.continueLevel,
@@ -191,6 +201,7 @@ export default {
 </script>
 
 <style scoped>
+/* ---------- 首屏标题 ---------- */
 .hero {
     padding: 20rpx 6rpx 30rpx;
 }

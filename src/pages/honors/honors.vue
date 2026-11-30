@@ -8,6 +8,7 @@
             </view>
         </view>
 
+        <!-- 称号卡片列表：未解锁的整张压暗，但名称和描述仍可见，当作目标提示 -->
         <view v-for="item in list" :key="item.key" :class="['honor', item.unlocked ? '' : 'locked']">
             <view :class="['emblem', item.unlocked ? 'on' : '']">{{ item.emblem }}</view>
             <view class="honor-main">
@@ -45,6 +46,11 @@ export default {
     },
 
     methods: {
+        /**
+         * 称号全部现算，不在存档里记录「已获得」：
+         * 判定逻辑改了就自动生效，也不用担心存档与规则不一致。
+         * percent 单独算是因为「已解锁」要显示满格，未解锁按 current/target 走。
+         */
         refresh() {
             const progress = loadProgress();
             const list = evaluate(progress, LEVEL_COUNT).map((item) => {

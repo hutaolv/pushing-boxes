@@ -1,9 +1,14 @@
 /**
  * 荣誉称号：全部由本地进度推导，不写死在存档里。
  * 这样即使缓存被清、或者以后调整关卡数量，称号判断依然一致。
+ *
+ * 每一项的结构：
+ *   metric 取值来源：cleared（通关数）/ noUndoClears（无撤销通关数）/ perfectCount（最优步数通关数）
+ *   target 阈值，数字表示固定门槛；字符串 'total' 表示「关卡总数」，用于最后一档
  */
 
 const HONORS = [
+    // ---- 里程碑类：按累计通关数解锁（1 / 10 / 30 / 60 / 90 / 全通）----
     {
         key: 'novice',
         emblem: '见',
@@ -52,6 +57,7 @@ const HONORS = [
         metric: 'cleared',
         target: 'total',
     },
+    // ---- 技术类：看单关质量，和通关数量无关 ----
     {
         key: 'one-take',
         emblem: '一',
@@ -78,6 +84,13 @@ const HONORS = [
     },
 ];
 
+/**
+ * 把进度压成称号判定需要的几个计数。
+ * 注意 cleared 直接用 levels 的键数量，不依赖 progress.unlocked：
+ * 测试模式下可以跳关通关，unlocked 会失真，而通关记录本身是准的。
+ * @param {object} progress loadProgress() 的返回值
+ * @param {number} total 关卡总数
+ */
 function summarize(progress, total) {
     const levels = (progress && progress.levels) || {};
     const keys = Object.keys(levels);
@@ -98,11 +111,17 @@ function summarize(progress, total) {
         cleared,
         perfectCount,
         noUndoClears,
+        // remain 只用于展示「还差几关」，不做判定
         remain: Math.max(0, total - cleared),
         unlocked: (progress && progress.unlocked) || 1,
     };
 }
 
+/**
+ * 逐个称号算当前进度 / 是否解锁。
+ * current 用 min(current, target) 截断，是为了让进度文案停在 30/30 而不是 47/30。
+ * @returns {Array<{key,name,desc,emblem,unlocked,current,target,progressText}>}
+ */
 function evaluate(progress, total) {
     const summary = summarize(progress, total);
     return HONORS.map((honor) => {

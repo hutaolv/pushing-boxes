@@ -1,7 +1,12 @@
+/**
+ * 应用根组件
+ * 只负责两件事：应用级生命周期占位、全局主题样式（页面级 scoped 样式都依赖这里的变量与贴图）。
+ */
 <script>
 export default {
     onLaunch() {
         // 纯前端游戏：不登录、不请求接口，进度只写本地缓存。
+        // 这里刻意不做任何初始化——避免首屏多一次同步读缓存，各页面 onShow 时自己读即可。
     },
     onShow() {},
     onHide() {},
@@ -9,6 +14,8 @@ export default {
 </script>
 
 <style>
+/* ---------- 页面基础底色 ---------- */
+/* 深灰底 + 暖白字，整体是「仓库/地下石材」的复古基调，所有页面共用 */
 page,
 uni-page-body {
     background-color: #1b1d20;
@@ -17,12 +24,14 @@ uni-page-body {
     -webkit-font-smoothing: antialiased;
 }
 
+/* 统一盒模型，避免各页面再单独处理 padding/border 撑宽问题 */
 view,
 text,
 button {
     box-sizing: border-box;
 }
 
+/* 页面通用内边距：小程序端不需要自己处理导航栏占位，这里只管内容区留白 */
 .page {
     min-height: 100vh;
     padding: 40rpx 32rpx 64rpx;
@@ -42,6 +51,7 @@ button {
 }
 
 /* ---------- 按钮 ---------- */
+/* 主按钮用暖金色 + 3D 底边，是「木箱/黄铜」的视觉延伸；按下时压缩底边模拟按压 */
 
 .btn {
     display: flex;
@@ -65,6 +75,7 @@ button {
     box-shadow: 0 3rpx 0 #b3853c;
 }
 
+/* 次级按钮：深色描边款，用于「再玩一次 / 取消」这类不需要强调的动作 */
 .btn-ghost {
     background-color: #2b2f33;
     color: #e9e7e2;

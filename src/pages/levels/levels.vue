@@ -7,6 +7,7 @@
             <view v-if="!strictUnlock" class="test-tag mono">TEST MODE · 关卡顺序校验已关闭</view>
         </view>
 
+        <!-- 按章节分组渲染：每组顶部有编号 / 章节名 / 通过数 + 进度条 -->
         <view class="chapter" v-for="sec in sections" :key="sec.id">
             <view class="chapter-head">
                 <view class="chapter-left">
@@ -20,6 +21,7 @@
             </view>
 
             <view class="grid">
+                <!-- 关卡卡片：locked 只换配色不改文案（仍显示关名，让玩家知道后面有什么） -->
                 <view
                     v-for="item in sec.levels"
                     :key="item.id"
@@ -61,10 +63,15 @@ export default {
     },
 
     methods: {
+        /** 关卡号补零成两位，01 / 09 / 99，等宽字下宽度才一致 */
         pad(id) {
             return ('0' + id).slice(-2);
         },
 
+        /**
+         * 组装选关列表，onShow 时重算。
+         * 放在 onShow 而不是 onLoad：从对局页返回时要立刻反映新解锁 / 新纪录。
+         */
         buildList() {
             const progress = loadProgress();
             let cleared = 0;
@@ -133,6 +140,7 @@ export default {
 </script>
 
 <style scoped>
+/* ---------- 页头 ---------- */
 .head {
     padding: 14rpx 6rpx 20rpx;
 }
@@ -163,6 +171,7 @@ export default {
     background-color: #e0b062;
 }
 
+/* ---------- 章节标题与进度条 ---------- */
 .chapter {
     margin-bottom: 26rpx;
 }
@@ -212,6 +221,8 @@ export default {
     transition: width 0.3s ease;
 }
 
+/* ---------- 关卡卡片 ---------- */
+/* 两列布局，用 48.5% 而不是 50% 留出中间缝，配合 space-between 自动对齐 */
 .grid {
     display: flex;
     flex-wrap: wrap;

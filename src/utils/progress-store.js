@@ -1,6 +1,11 @@
 /**
  * 进度存储：只用本地缓存（uni.setStorageSync），不涉及账号和后端。
  * 所有读写都包在 try/catch 里，缓存被清理或写入失败时退化成「从头开始」，不影响游戏。
+ *
+ * 存档结构：
+ *   unlocked : 已解锁到的最大关卡号（正式玩法的解锁依据；测试模式下前端会忽略它）
+ *   levels   : { '关卡号': { bestSteps, par, clears, perfect, noUndo, clearedAt } }
+ * 读回来一律走 normalize() 重新校验，防止旧版本存档 / 手改缓存把脏数据带进游戏。
  */
 
 const STORAGE_KEY = 'sokoban:progress:v1';
@@ -16,6 +21,8 @@ function normalizeLevelRecord(raw) {
     if (!raw || typeof raw !== 'object') {
         return null;
     }
+    // bestSteps 是唯一必须有效的字段：建立步数就说明这关确实通过了，
+    // 其它字段缺失都可以按默认值补齐（老版本存档可能没有 noUndo/perfect）。
     const bestSteps = Number(raw.bestSteps);
     const par = Number(raw.par);
     if (!isFinite(bestSteps) || bestSteps <= 0) {
@@ -67,6 +74,8 @@ function saveProgress(progress) {
 
 /**
  * 记录一次通关。
+ * 同一关反复通关时只保留更好的成绩：bestSteps 取最小，perfect / noUndo 一旦达成就置真
+ * （这两个称号条件只要出现过一次就算，不需要重复达成）。
  * @param {number} levelId
  * @param {{steps:number, par:number, undoCount:number}} result
  * @param {number} total 关卡总数
@@ -93,6 +102,8 @@ function recordClear(levelId, result, total) {
     };
 
     progress.levels[key] = record;
+    // 通关就把解锁上限推到下一关（不超出总关数）；测试模式下 unlocked 不参与判定，但照样维护，
+    // 这样把开关切回严格模式时进度是连续的。
     const nextUnlocked = Math.min(levelId + 1, total);
     if (nextUnlocked > progress.unlocked) {
         progress.unlocked = nextUnlocked;
