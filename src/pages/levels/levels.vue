@@ -51,6 +51,8 @@ import { CHAPTERS, LEVELS, LEVEL_COUNT } from '@level-data';
 import { loadProgress, getLevelRecord } from '@/utils/progress-store';
 // 关卡是否锁定统一由配置开关决定，页面里不再自己写 level.id > progress.unlocked 这种硬逻辑
 import { isStrictUnlock, isLevelLocked } from '@/utils/app-config';
+// 分享文案 / 落地页统一走 share.js，避免各页写各自的标题和 path
+import { shareMessage, shareTimeline } from '@/utils/share';
 
 export default {
     data() {
@@ -161,6 +163,17 @@ export default {
                 url: '/pages/game/game?level=' + item.id,
             });
         },
+    },
+
+    // 选关页没有放分享按钮（操作目标是选关不是传播），但胶囊菜单里的
+    // 「发送给朋友 / 分享到朋友圈」只要有这两个方法就能用，
+    // 文案带上自家进度，比通用标题更有说服力。
+    onShareAppMessage() {
+        return shareMessage(this.cleared + '/' + this.total + ' 关已通关，你能追上吗？');
+    },
+
+    onShareTimeline() {
+        return shareTimeline(this.cleared + '/' + this.total + ' 关已通关，你能追上吗？');
     },
 };
 </script>

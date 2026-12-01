@@ -169,6 +169,8 @@ import { loadProgress, recordClear, getLevelRecord } from '@/utils/progress-stor
 import { evaluate } from '@/utils/honors';
 // 直接进对局页时也要过一遍解锁校验，避免绕过选关页（改 URL / 分享卡片）跳关
 import { isLevelLocked } from '@/utils/app-config';
+// 分享文案 / 落地页统一走 share.js，避免各页写各自的标题和 path
+import { shareMessage, shareTimeline } from '@/utils/share';
 
 export default {
     data() {
@@ -866,10 +868,19 @@ export default {
     },
 
     onShareAppMessage() {
-        return {
-            title: '推箱子 · 第 ' + this.levelId + ' 关',
-            path: '/pages/index/index',
-        };
+        // 文案带上关卡号与关卡名，好友点开看到的是「有人卡在第几关」的具体感，比通用标题有点击欲。
+        // 但 path 故意不给 /pages/game/game?level=N：对方大概率没解锁这一关，
+        // onLoad 的解锁校验会把他直接弹回选关页，等于分享了个死链，所以统一落到首页。
+        return shareMessage(
+            '推箱子第 ' + this.levelPad + ' 关「' + this.levelName + '」，你能过吗？'
+        );
+    },
+
+    onShareTimeline() {
+        // 朋友圈入口只有定义了本方法才会出现在胶囊菜单里
+        return shareTimeline(
+            '推箱子第 ' + this.levelPad + ' 关「' + this.levelName + '」，你能过吗？'
+        );
     },
 };
 </script>

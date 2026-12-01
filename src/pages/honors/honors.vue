@@ -31,6 +31,8 @@
 import { LEVEL_COUNT } from '@level-data';
 import { loadProgress } from '@/utils/progress-store';
 import { evaluate } from '@/utils/honors';
+// 分享文案 / 落地页统一走 share.js，避免各页写各自的标题和 path
+import { shareMessage, shareTimeline } from '@/utils/share';
 
 export default {
     data() {
@@ -80,10 +82,13 @@ export default {
     },
 
     onShareAppMessage() {
-        return {
-            title: '我的推箱子称号：' + this.unlockedCount + ' 个',
-            path: '/pages/index/index',
-        };
+        // 称号是玩家最愿意晒的东西，标题直接带数量；落地页仍是首页
+        return shareMessage('我的推箱子称号：已拿到 ' + this.unlockedCount + ' 个');
+    },
+
+    onShareTimeline() {
+        // 朋友圈入口只有定义了本方法才会出现在胶囊菜单里
+        return shareTimeline('我的推箱子称号：已拿到 ' + this.unlockedCount + ' 个');
     },
 };
 </script>

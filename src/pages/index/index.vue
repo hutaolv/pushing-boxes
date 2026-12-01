@@ -61,6 +61,16 @@
             </view>
         </view>
 
+        <!-- 分享模块。
+             button 必须带 open-type="share" 才能拉起微信转发面板（代码无法主动弹出），
+             这个面板里好友与群聊是同一个列表，所以一个按钮覆盖两种目标。
+             朋友圈无法用按钮触发，只能从右上角胶囊菜单进，这里补一行提示，
+             否则玩家会以为「没有朋友圈入口」。 -->
+        <view class="share-block">
+            <button class="btn btn-ghost share-btn" open-type="share">分享给好友 / 群聊</button>
+            <view class="share-tip">朋友圈：点右上角「···」→ 分享到朋友圈</view>
+        </view>
+
         <!-- 规则说明：RULES 常量驱动，改文案只改数据不动模板 -->
         <view class="rules panel">
             <view class="rules-title">游戏规则</view>
@@ -83,6 +93,8 @@ import { loadProgress, getLevelRecord } from '@/utils/progress-store';
 import { summarize, evaluate } from '@/utils/honors';
 // 首页的「继续」按钮在测试模式下不按解锁进度走，需要知道当前是不是测试模式
 import { isStrictUnlock } from '@/utils/app-config';
+// 分享文案与落地页统一在 share.js 里定义，四个页面共用同一套
+import { shareMessage, shareTimeline } from '@/utils/share';
 
 const RULES = [
     {
@@ -192,10 +204,13 @@ export default {
     },
 
     onShareAppMessage() {
-        return {
-            title: '推箱子：只能推，不能拉',
-            path: '/pages/index/index',
-        };
+        // 微信转发面板（好友 / 群聊）用这个；落地页固定首页，见 share.js 的说明
+        return shareMessage();
+    },
+
+    onShareTimeline() {
+        // 朋友圈分享入口只有定义了本方法才会出现在胶囊菜单里
+        return shareTimeline();
     },
 };
 </script>
@@ -328,6 +343,35 @@ export default {
     font-size: 22rpx;
     color: #a98544;
     text-align: center;
+    letter-spacing: 1rpx;
+}
+
+/* ---------- 分享 ---------- */
+
+.share-block {
+    margin-top: 20rpx;
+}
+
+/* 小程序原生 button 自带灰底、圆角、行高和 ::after 伪边框，
+   不抹平的话套上 .btn 会出现「双边框 + 文字偏上」，这几行是必须的复位 */
+.share-btn {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    line-height: normal;
+    font-size: 28rpx;
+}
+
+.share-btn::after {
+    border: none;
+}
+
+/* 朋友圈提示用弱化色：它是「说明」不是操作项，避免和上面的按钮抢注意力 */
+.share-tip {
+    margin-top: 12rpx;
+    text-align: center;
+    font-size: 20rpx;
+    color: #7b828a;
     letter-spacing: 1rpx;
 }
 
