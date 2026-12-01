@@ -192,11 +192,100 @@ function createGame(level) {
     }
 
     /**
-     * 撤销一步。
-     * undoCount 单独计数：它不随撤销回退（撤销越多越大），用来判定「一次成型」称号。
+     * 从玩家当前位置到目标格的最短路径（BFS）。
+     *
+     * 为什么必须用 BFS 而不是「行差 + 列差」：墙会把直线距离彻底打乱，
+     * 曼哈顿距离在 L 形走廊里能差出十几步，按它走必然撞墙。
+     *
+     * 只走空地板：墙、地图外、箱子都算障碍 —— 点击移动绝不推箱。
+     * 一次误点把箱子推进死角是不可逆的，推箱始终留给玩家手动操作。
+     *
+     * @param {number} targetRow 目标行
+     * @param {number} targetCol 目标列
+     * @returns {Array<{dr:number,dc:number}>|null} 方向序列；[] = 已经站在目标格；null = 不可达 / 不可站立
+     */
+    function findPath(targetRow, targetCol) {
+        // 目标本身不可站立：墙、地图外、箱子占着，直接不接这个请求
+        if (!inBounds(targetRow, targetCol) || isWall(targetRow, targetCol)) {
+            return null;
+        }
+        if (boxAt(targetRow, targetCol)) {
+            return null;
+        }
+
+        const startIndex = index(state.player.row, state.player.col);
+        const goalIndex = index(targetRow, targetCol);
+        if (startIndex === goalIndex) {
+            return [];
+        }
+
+        // 箱子先转成一维下标集合，BFS 里只做一次 Set 查询；
+        // 最大关卡 630 格，四邻居展开也就几万次判断，开单局完全够快
+        const blocked = new Set();
+        state.boxes.forEach((box) => {
+            blocked.add(index(box.row, box.col));
+        });
+
+        // prev[i] = 走到下标 i 的上一步下标，-1 表示没访问过；起点用自身标记
+        const prev = new Int32Array(width * height).fill(-1);
+        prev[startIndex] = startIndex;
+        const queue = [startIndex];
+        let head = 0;
+        let found = false;
+        // 方向顺序固定成「上左下右」：同一局面每次算出的路径完全一致，便于测试复现
+        const dirs = [DIRECTIONS.up, DIRECTIONS.left, DIRECTIONS.right, DIRECTIONS.down];
+
+        while (head < queue.length) {
+            const cur = queue[head];
+            head += 1;
+            if (cur === goalIndex) {
+                found = true;
+                break;
+            }
+            const row = (cur / width) | 0;
+            const col = cur % width;
+            for (let i = 0; i < dirs.length; i += 1) {
+                const nextRow = row + dirs[i].dr;
+                const nextCol = col + dirs[i].dc;
+                if (!inBounds(nextRow, nextCol) || isWall(nextRow, nextCol)) {
+                    continue;
+                }
+                const nextIndex = index(nextRow, nextCol);
+                if (prev[nextIndex] !== -1 || blocked.has(nextIndex)) {
+                    continue;
+                }
+                prev[nextIndex] = cur;
+                queue.push(nextIndex);
+            }
+        }
+
+        if (!found) {
+            return null;
+        }
+
+        // 从终点沿 prev 回溯，再反转成「起点 → 终点」的逐步方向
+        const path = [];
+        let cur = goalIndex;
+        while (cur !== startIndex) {
+            const from = prev[cur];
+            const curRow = (cur / width) | 0;
+            const curCol = cur % width;
+            const fromRow = (from / width) | 0;
+            const fromCol = from % width;
+            path.push({ dr: curRow - fromRow, dc: curCol - fromCol });
+            cur = from;
+        }
+        path.reverse();
+        return path;
+    }
+
+    /**
+     * 撤销一步的内部实现：只回退局面，不计数。
+     * 拆出来是为了让「整段撤销」能复用它 —— 自动寻路走 20 格后按一次撤销，
+     * 只该算 1 次撤销，否则「一次成型」称号会被长路径的自动行走直接废掉。
      * @returns {boolean} false 表示没有可撤销的步骤
      */
-    function undo() {
+    function popHistory() {
         if (history.length === 0) {
             return false;
         }
@@ -213,8 +302,41 @@ function createGame(level) {
         });
         state.steps = prev.steps;
         state.pushes = prev.pushes;
+        return true;
+    }
+
+    /**
+     * 撤销一步。
+     * undoCount 单独计数：它不随撤销回退（撤销越多越大），用来判定「一次成型」称号。
+     * @returns {boolean} false 表示没有可撤销的步骤
+     */
+    function undo() {
+        if (!popHistory()) {
+            return false;
+        }
         state.undoCount += 1;
         return true;
+    }
+
+    /**
+     * 一次撤销多步，用于「自动寻路走完一整段」的场景。
+     * 整段只让 undoCount +1，和玩家「按了一次撤销」的直觉一致。
+     * @param {number} count 想回退的步数
+     * @returns {number} 实际回退了几步（0 表示没有可撤销的）
+     */
+    function undoSteps(count) {
+        const limit = Math.max(1, Math.floor(Number(count) || 1));
+        let reverted = 0;
+        for (let i = 0; i < limit; i += 1) {
+            if (!popHistory()) {
+                break;
+            }
+            reverted += 1;
+        }
+        if (reverted > 0) {
+            state.undoCount += 1;
+        }
+        return reverted;
     }
 
     /** 该格是否是目标点（页面用它决定画白圈 / 箱子高亮） */
@@ -281,7 +403,11 @@ function createGame(level) {
         isGoal,
         boxAt,
         move,
+        /** 点击寻路：返回最短方向序列，null = 目标不可站立或不可达 */
+        findPath,
         undo,
+        /** 整段撤销（自动寻路用），整段只记 1 次 undoCount */
+        undoSteps,
         isWin,
         boxOnGoalCount,
         restart,

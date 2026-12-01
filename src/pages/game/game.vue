@@ -48,6 +48,9 @@
                     </view>
                 </view>
 
+                <!-- 点击落点提示：300ms 淡出，只为让玩家确认点到了哪一格（大地图单格只有 8px） -->
+                <view v-if="tapMark" class="tap-mark" :style="tapMark"></view>
+
                 <!-- 动态层：箱子。onGoal 时换成金色描边，一眼看出哪些已就位 -->
                 <view v-for="box in boxes" :key="box.id" class="crate" :style="box.style">
                     <view :class="['tile-crate', box.onGoal ? 'done' : '']">
@@ -76,10 +79,10 @@
             </view>
         </view>
 
-        <!-- 提示行：卡死角时优先显示警告，否则提示可以滑动操作，两个文案互斥 -->
+        <!-- 提示行：卡死角时优先显示警告，否则提示两种操作方式，两个文案互斥 -->
         <view class="tips">
             <text v-if="stuckHint" class="stuck mono">! 有箱子卡进死角了，撤销一步</text>
-            <text v-else class="swipe mono">也可以在棋盘上滑动</text>
+            <text v-else class="swipe mono">点击格子走过去 · 也可以滑动</text>
         </view>
 
         <!-- 操作区：十字方向键 + 撤销 / 重玩 -->
@@ -211,6 +214,19 @@ export default {
             // 本次通关新解锁的称号，通关弹窗里展示一次，不持久化
             newHonors: [],
             isLast: false,
+            // ---- 点击寻路相关 ----
+            // 棋盘（.board）在屏幕上的位置，点击时用它把触点换算成行列；onReady / 尺寸变化时重测
+            boardRect: null,
+            // 逐格行走的定时器与令牌：令牌自增后，已排队但没执行的回调会自行退出
+            walkTimer: null,
+            walkToken: 0,
+            // 当前这一段自动行走已走的步数，走完结算进 walkBatch
+            walkMoved: 0,
+            // 最近一整段自动行走的步数：撤销时整段回退。手动操作会清零
+            walkBatch: 0,
+            // 落点高亮的 style 字符串，空串表示不显示
+            tapMark: '',
+            tapMarkTimer: null,
         };
     },
 
@@ -231,12 +247,46 @@ export default {
         this.startLevel(id);
     },
 
+    onReady() {
+        // 棋盘位置要等首帧渲染完才准；点击换算格子依赖它，先测一次
+        this.measureBoard();
+    },
+
+    onResize() {
+        // 横竖屏切换后格子边长和棋盘位置都会变，重算布局并重新测量
+        if (!this.game) {
+            return;
+        }
+        this.computeLayout();
+        this.render();
+        this.measureBoard();
+    },
+
+    onHide() {
+        // 切后台时停掉自动行走：定时器在后台继续跑会出现「回来发现小人自己走完了」
+        this.stopWalk();
+    },
+
+    onUnload() {
+        // 页面销毁前清掉定时器，避免回调打到已卸载的页面实例上
+        this.stopWalk();
+        if (this.tapMarkTimer) {
+            clearTimeout(this.tapMarkTimer);
+            this.tapMarkTimer = null;
+        }
+    },
+
     methods: {
         /**
          * 载入某一关并重建对局对象。
          * 「下一关」不跳页面而是原地 startLevel，避免页面栈越堆越深（最多 10 层会跳不动）。
          */
         startLevel(id) {
+            // 换关前必须停掉上一关的自动行走：
+            // 定时器回调里读的是 this.game，换了对象就会拿着旧路径在新关卡上走
+            this.stopWalk();
+            this.walkBatch = 0;
+            this.playerStyle = '';
             const level = getLevel(id);
             this.game = createGame(level);
             this.levelId = level.id;
@@ -390,7 +440,182 @@ export default {
         },
 
         /**
-         * 单步操作入口：按钮和滑动手势共用。
+         * 棋盘轻点：换算成行列，让小人在最短路上走过去。
+         * 触点换算依赖 boardRect（.board 自身没有内边距，外层 .board-wrap 的 10px 不在格子区里），
+         * 所以 (x - left) / cell 取整就是列号，不用再扣 padding。
+         * @param {number} clientX 触点横坐标
+         * @param {number} clientY 触点纵坐标
+         * @param {boolean} [retried] 是否已经补测过棋盘位置（防无限递归）
+         */
+        handleBoardTap(clientX, clientY, retried) {
+            if (!this.game || this.showWin) {
+                return;
+            }
+            const rect = this.boardRect;
+            // onReady 与首帧渲染有先后，极少数情况首次点击时还没测到；补测一次再重试
+            if (!rect) {
+                if (retried) {
+                    return;
+                }
+                this.measureBoard(() => this.handleBoardTap(clientX, clientY, true));
+                return;
+            }
+            const col = Math.floor((clientX - rect.left) / this.cell);
+            const row = Math.floor((clientY - rect.top) / this.cell);
+            if (!this.game.inBounds(row, col)) {
+                return;
+            }
+            // 先亮出落点：大地图单格只有 8px，不闪一下玩家不知道点到了哪一格
+            this.showTapMark(row, col);
+
+            const path = this.game.findPath(row, col);
+            // null = 墙 / 箱子 / 被围死走不到。震动一下即可，尤其是点到箱子：
+            // 点击移动绝不推箱，一次误点就可能把箱子送进死角，推箱始终留给玩家手动决定
+            if (!path) {
+                this.buzz();
+                return;
+            }
+            // 空数组 = 已经站在这格上，不用动
+            if (!path.length) {
+                return;
+            }
+            this.startWalk(path);
+        },
+
+        /**
+         * 测量棋盘在屏幕上的位置。
+         * 页面不滚动，boundingClientRect 拿到的就是视口坐标，与 touch 事件的 clientX/Y 同一坐标系。
+         * @param {Function} [callback] 测量结束后的回调（首次点击补测时用）
+         */
+        measureBoard(callback) {
+            uni.createSelectorQuery()
+                .select('.board')
+                .boundingClientRect((rect) => {
+                    if (rect && rect.width) {
+                        this.boardRect = { left: rect.left, top: rect.top };
+                    }
+                    if (typeof callback === 'function') {
+                        callback();
+                    }
+                })
+                .exec();
+        },
+
+        /** 落点高亮闪一下：320ms 后清空；连续点击时重置计时器，不会残留旧标记 */
+        showTapMark(row, col) {
+            const cell = this.cell;
+            this.tapMark =
+                'left:' +
+                col * cell +
+                'px;top:' +
+                row * cell +
+                'px;width:' +
+                cell +
+                'px;height:' +
+                cell +
+                'px;';
+            if (this.tapMarkTimer) {
+                clearTimeout(this.tapMarkTimer);
+            }
+            this.tapMarkTimer = setTimeout(() => {
+                this.tapMark = '';
+                this.tapMarkTimer = null;
+            }, 320);
+        },
+
+        /**
+         * 沿最短路径逐格走过去。
+         * 每格只调一次 move + 刷新小人位置，不重建地形与箱子：
+         * 自动行走不推箱，cells / boxes 全程不变，而全量 render 会把 630 个格子对象重建几十遍。
+         * @param {Array<{dr:number,dc:number}>} path findPath 返回的方向序列
+         */
+        startWalk(path) {
+            // 上一段先结算（把已走的步数记进 walkBatch），再开始新的一段
+            this.stopWalk();
+            const token = this.walkToken + 1;
+            this.walkToken = token;
+            this.walkMoved = 0;
+            // 长路径按比例提速，避免点一下要等太久，但必须比 CSS 过渡（0.07s）长，
+            // 否则小人还没走到位就被下一步覆盖，视觉上会变成瞬移而不是走路。
+            // 下限 105ms：比过渡 70ms 多留 35ms 停顿，大图长路径也能看清一格一格挪。
+            // 上限 200ms：短路径（≤20 格）恒定 200ms，5 格/秒，明显的落子感。
+            // 基准 4000ms：20~38 格维持 200~105ms 的渐变，总时长稳定在 4 秒；
+            // 更长的路径恒定 105ms（50 格约 5.3 秒），这一段是刻意放慢的，嫌熬人就把下限调回 90。
+            const interval = Math.max(105, Math.min(200, Math.round(4000 / path.length)));
+            let cursor = 0;
+            const stepOnce = () => {
+                // 令牌变了说明这段已被打断（新点击 / 方向键 / 撤销 / 重玩），直接退出
+                if (token !== this.walkToken) {
+                    return;
+                }
+                if (cursor >= path.length) {
+                    this.finishWalk();
+                    return;
+                }
+                const dir = path[cursor];
+                cursor += 1;
+                const result = this.game.move(dir.dr, dir.dc);
+                if (!result.ok) {
+                    // BFS 已经避开障碍，正常不会失败；真失败就停下，绝不硬走
+                    this.finishWalk();
+                    return;
+                }
+                this.walkMoved += 1;
+                this.renderPlayer();
+                this.walkTimer = setTimeout(stepOnce, interval);
+            };
+            stepOnce();
+        },
+
+        /** 走完一整段：记下步数供整段撤销，再用一次全量 render 兜底 */
+        finishWalk() {
+            this.walkTimer = null;
+            this.walkBatch = this.walkMoved;
+            this.walkMoved = 0;
+            this.render();
+            if (this.game.isWin()) {
+                this.handleWin();
+            }
+        },
+
+        /**
+         * 停掉正在进行的自动行走。
+         * 已走的步数会结算进 walkBatch：中途改点别处时，撤销仍能退回上一段的起点。
+         */
+        stopWalk() {
+            if (this.walkTimer) {
+                clearTimeout(this.walkTimer);
+                this.walkTimer = null;
+            }
+            // 令牌自增：已经排队但还没执行的回调会因 token 不匹配而退出
+            this.walkToken += 1;
+            if (this.walkMoved > 0) {
+                this.walkBatch = this.walkMoved;
+                this.walkMoved = 0;
+            }
+        },
+
+        /** 走动时只刷新小人位置与步数：地形和箱子都没变，没必要重建 cells */
+        renderPlayer() {
+            const state = this.game.getState();
+            const cell = this.cell;
+            this.playerStyle =
+                'left:' +
+                state.player.col * cell +
+                'px;top:' +
+                state.player.row * cell +
+                'px;width:' +
+                cell +
+                'px;height:' +
+                cell +
+                'px;';
+            this.steps = state.steps;
+            this.pushes = state.pushes;
+            this.canUndo = this.game.canUndo();
+        },
+
+        /**
+         * 单步操作入口：方向键、滑动手势、以及「点击寻路」里的每一格都走这里。
          * 失败分两种：撞墙静默（震动一下即可，玩家自己看得出来），
          * 「两个箱子挨着」才给文案提示——这种情况不看提示会以为点击失效。
          */
@@ -398,6 +623,10 @@ export default {
             if (!this.game || this.showWin) {
                 return;
             }
+            // 手动一步会打断自动行走；同时清掉「整段」语义，
+            // 否则撤销会一次退回好几步之外，和玩家刚按的方向键对不上
+            this.stopWalk();
+            this.walkBatch = 0;
             const result = this.game.move(dr, dc);
             if (!result.ok) {
                 if (result.reason === 'TWO_BOXES') {
@@ -417,6 +646,16 @@ export default {
             if (!this.game || this.showWin) {
                 return;
             }
+            // 先停掉自动行走，并把「走到一半」的步数结算进当前段
+            this.stopWalk();
+            // 自动寻路走过一整段时，一次撤销退回这段的起点：
+            // 走 20 格要点 20 次撤销完全不讲道理，引擎那边整段只记 1 次 undoCount
+            if (this.walkBatch > 0) {
+                this.game.undoSteps(this.walkBatch);
+                this.walkBatch = 0;
+                this.render();
+                return;
+            }
             if (!this.game.undo()) {
                 return;
             }
@@ -428,6 +667,9 @@ export default {
             if (!this.game) {
                 return;
             }
+            // 重玩后撤销栈本来就空了，整段撤销的记账也要一起清掉
+            this.stopWalk();
+            this.walkBatch = 0;
             this.game.restart();
             this.render();
         },
@@ -519,19 +761,23 @@ export default {
             });
         },
 
-        /** 记录滑动起点，真正的方向判定放到 onTouchEnd（需要位移量） */
+        /** 记录触点起点，真正的判定放到 onTouchEnd（需要位移量判断点击还是滑动） */
         onTouchStart(event) {
             const touch = event.touches && event.touches[0];
             if (!touch) {
                 return;
             }
+            // 一碰棋盘就停掉自动行走：新指令优先，避免两股移动同时改局面
+            this.stopWalk();
             this.touchStart = { x: touch.clientX, y: touch.clientY };
         },
 
         /**
-         * 滑动转方向。
-         * 24px 以下视为误触（点击也会产生微小位移），超过阈值后按「横竖哪个位移大」取主轴，
-         * 保证斜着划也能走一步，不会因为判断严格而漏操作。
+         * 触点落在棋盘上时的三种处理：
+         *   < 12px  —— 轻点：用「按下位置」换算格子，自动寻路走过去；
+         *   12~24px —— 手指抖动，忽略（原逻辑就是丢弃，这里保持一致）；
+         *   ≥ 24px  —— 滑动：按主轴方向走一步。
+         * 用按下位置而不是抬起位置，是因为大地图上手指会轻微偏移，按下那一刻的格子才是玩家想点的。
          */
         onTouchEnd(event) {
             if (!this.touchStart) {
@@ -545,8 +791,14 @@ export default {
             }
             const dx = touch.clientX - start.x;
             const dy = touch.clientY - start.y;
+            const moved = Math.max(Math.abs(dx), Math.abs(dy));
+
+            if (moved < 12) {
+                this.handleBoardTap(start.x, start.y);
+                return;
+            }
             const threshold = 24;
-            if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) {
+            if (moved < threshold) {
                 return;
             }
             if (Math.abs(dx) > Math.abs(dy)) {
@@ -701,6 +953,36 @@ export default {
     overflow: hidden;
 }
 
+/* 点击落点高亮：320ms 闪一下再淡出，只为让玩家确认「点到了哪一格」。
+   用 CSS animation 而不是 JS 改透明度 —— 连续点击时新元素会自动从第一帧重播，
+   不需要在页面里维护淡入淡出状态。 */
+.tap-mark {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    border: 2px solid rgba(255, 236, 200, 0.9);
+    border-radius: 6px;
+    background-color: rgba(255, 236, 200, 0.16);
+    box-shadow: 0 0 12rpx rgba(255, 214, 140, 0.5);
+    pointer-events: none;
+    animation: tap-mark-fade 320ms ease-out forwards;
+}
+
+@keyframes tap-mark-fade {
+    0% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+    60% {
+        opacity: 0.85;
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1);
+    }
+}
+
 .cell {
     position: absolute;
     left: 0;
@@ -772,7 +1054,9 @@ export default {
     position: absolute;
     left: 0;
     top: 0;
-    transition: left 0.1s ease-out, top 0.1s ease-out;
+    /* 70ms：必须短于自动行走的最小间隔（85ms），否则每步过渡走不完就被下一步覆盖。
+       手动单步移动时也更利落，不会拖着尾巴 */
+    transition: left 0.07s ease-out, top 0.07s ease-out;
     z-index: 2;
 }
 
@@ -782,7 +1066,8 @@ export default {
     position: absolute;
     left: 0;
     top: 0;
-    transition: left 0.1s ease-out, top 0.1s ease-out;
+    /* 与 .crate 保持一致：70ms 过渡 + 85ms 最小间隔 = 每步走完再停 15ms，看得清方向 */
+    transition: left 0.07s ease-out, top 0.07s ease-out;
     z-index: 3;
 }
 

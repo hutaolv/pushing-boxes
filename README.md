@@ -2,13 +2,30 @@
 
 经典推箱子：只能推不能拉、一次只能推一个箱子、不能把箱子推进死角（除非那是目标点）。
 
-**关卡严格取自 [gallery.selfboot.cn 的推箱子关卡集](https://gallery.selfboot.cn/zh/games/sokoban/more)**，
-地图、顺序、分页都与原站一致：原站 24 页 × 每页 28 关，共 **665 关**，全部导入到测试版；
-生产版只放出其中能算出步数的 **190 关**。
+**关卡模板参考来源于 [gallery.selfboot.cn 的推箱子关卡集](https://gallery.selfboot.cn/zh/games/sokoban/more)**，
+共 **665 关**，全部导入到测试版；生产版只放出其中能算出步数的 **190 关**。
 
 > 关卡步数说明：665 关里有 190 关能算出步数（176 关精确最优 + 14 关参考解），其余 475 关因为箱子太多
 > （后段动辄几十上百个箱子）算不出最优，没有可比步数，评级和称号都无从判断——这 475 关只存在于测试版。
 > 详见下文「两套环境」。
+
+## 操作方式
+
+| 操作 | 效果 |
+|---|---|
+| 方向键 | 走一步（推箱子也是一步） |
+| 在棋盘上滑动 | 按主轴方向走一步 |
+| **轻点棋盘某一格** | 自动沿最短可行路径走过去，不推箱子 |
+| 撤销 | 手动步退一步；自动寻路走的一整段，一次退回该段起点 |
+| 重玩 | 回到关卡初始局面 |
+
+点击寻路的几条约定：
+
+- **只走空地**：墙、地图外、箱子都算障碍。点到箱子不会推，只震动提示——一次误点把箱子推进死角是不可逆的，推箱始终留给手动操作。
+- **最短路径用 BFS 算**，不是直线距离。L 形走廊里两者能差十几步，按直线走必然撞墙。
+- **可随时改道**：走路途中点别处，会从当前所在格重新算一条；按方向键、撤销、重玩、切后台都会立刻停下。
+- **落点闪一下**（320ms 淡出），大地图单格只有 8px，靠这个确认点到了哪一格。
+- **每一步都正常计步**，评级基准不变——想拿 S 还是得自己规划路线，自动寻路只负责「走过去」。
 
 ## 两套环境（生产 / 测试）
 
@@ -147,6 +164,8 @@ node tools/import-classic.js --profile=test   # 写测试版数据（665 关）
 node tools/import-classic.js --profile=prod --dry   # 只打印统计，不写文件
 node tools/verify-play.mjs            # 用真实引擎回放两份数据的全部解法
 node tools/verify-play.mjs prod       # 只校验生产版
+node tools/test-path.mjs             # 点击寻路自测：全部关卡抽样落点，与独立 BFS 对照
+node tools/gen-level-names.js        # 生成关卡命名表（改名字只改 NAMES 数组后重跑）
 node tools/uni-profile.js test build  # 带 profile 调 uni（npm script 内部就是它）
 node tools/uni-profile.js prod build --open   # 生产数据 + 全部开放（同 build:mp-weixin:open）
 node tools/gen-brick.cjs              # 重新生成砖墙贴图（brick-tile.png / brick-tile.txt）
@@ -159,7 +178,7 @@ node tools/select-levels.js           # 只重挑 99 关
 
 ## 关卡来源
 
-原站是 Next.js 客户端渲染，HTML 里没有地图，真正的数据在
+该关卡集由 Next.js 客户端渲染，HTML 里没有地图，真正的数据在
 [selfboot/ai_gallery](https://github.com/selfboot/ai_gallery) 仓库：
 
 | 文件 | 内容 |
@@ -169,7 +188,7 @@ node tools/select-levels.js           # 只重挑 99 关
 
 本地快照分别存在 `tools/data/sokoban-levels.json` 与 `tools/data/sokoban-more.json`。
 
-原站 `more/page.js` 的装配规则（`tools/lib/level-set.js` 完全照做）：
+该关卡集的 `more/page.js` 装配规则（`tools/lib/level-set.js` 完全照做）：
 
 1. 两个文件合并；
 2. 按地图指纹（宽高 + 行内游程编码）去重，本批数据没有重复，合并后 **665 关**；
@@ -184,11 +203,11 @@ itemsPerPage = itemsPerRow * rowsPerPage;
 ```
 
 在 7 列 × 4 行的窗口下就是每页 28 关，665 关正好 24 页 —— 导入脚本按 `PER_PAGE = 28` 切，
-第 N 辑 = 第 (N-1)×28+1 ~ N×28 关。换一个窗口尺寸，原站会重新分页，本项目的分辑不会跟着变。
+第 N 辑 = 第 (N-1)×28+1 ~ N×28 关。换一个窗口尺寸，该关卡集会重新分页，本项目的分辑不会跟着变。
 
-单元格编码换算（原站整数 → 本项目字符画）：
+单元格编码换算（该关卡集整数 → 本项目字符画）：
 
-| 原站 | 含义 | 本项目 |
+| 该关卡集 | 含义 | 本项目 |
 |---|---|---|
 | 0 | 地图外空白 | `~`（不可通行、渲染留空，保留不规则轮廓） |
 | 1 | 墙 | `#` |
@@ -212,7 +231,7 @@ itemsPerPage = itemsPerRow * rowsPerPage;
 
 665 关里能算出步数的有 190 关，集中在前 7 辑：前 6 辑几乎全部算出，第 7 辑还有 6 关。
 从第 8 辑开始箱子数普遍在 10~300 个，每辑只剩零星几关（小面积或箱子少的）能在预算内求出——
-移动步数最优的状态空间根本穷举不完。这是「严格照搬原站关卡」的必然结果，不是求解器写错了：
+移动步数最优的状态空间根本穷举不完。这是「按该关卡模板导入」的必然结果，不是求解器写错了：
 同规模的经典 Sokoban 谜题，业界也普遍只算「推箱次数最优」而不是「移动步数最优」。
 
 所以产品上做了区分：`exact` 显示「最优 N 步」并按步数评 S/A/B；`ref` 显示「参考 N 步」；
@@ -258,7 +277,7 @@ node tools/import-classic.js --profile=test
 
 ## 视觉风格（经典 Sokoban 复古风）
 
-参考 `shenmian.github.io/sokoban-tutorial` 的经典贴图风格：深色底板 + 红砖墙 + 青灰石板地
+风格：深色底板 + 红砖墙 + 青灰石板地
 + 木质橙边箱子 + 白圈目标点 + 等宽字 HUD + 灰色方块按键。
 
 - 砖墙纹理由仓库内 `tools/gen-brick.cjs` 生成（64×64 PNG，两行错缝砖），base64 内联进
