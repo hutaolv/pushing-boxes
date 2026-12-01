@@ -56,7 +56,12 @@ for (const profile of profiles) {
         continue;
     }
     const tmp = path.join(HERE, '.verify-levels-' + profile + '.mjs');
-    fs.copyFileSync(src, tmp);
+    // 副本落在 tools/ 下，生产版数据里的 `from './level-config.js'` 会失效，
+    // 复制时改写成相对 tools/ 的路径（测试版数据没有这条 import，替换不会命中，无副作用）
+    const dataCode = fs
+        .readFileSync(src, 'utf8')
+        .replace("from './level-config.js'", "from '../src/utils/level-config.js'");
+    fs.writeFileSync(tmp, dataCode);
     const data = await import('file://' + tmp.replace(/\\/g, '/') + '?t=' + Date.now());
 
     let ok = 0;

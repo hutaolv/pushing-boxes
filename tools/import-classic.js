@@ -16,8 +16,9 @@
  *   fail  —— 算不出来（par = 0，parKind = 'none'，页面显示「—」，不参与评级）
  *
  * 两个 profile，产出两份文件（页面通过 vite alias '@level-data' 选取其中一份）：
- *   --profile=prod  生产版：只保留 par > 0 的关卡（190 关），按保留顺序重新编号 1..N，
- *                   每 28 关一辑共 7 辑。原关卡号记在 sourceId 里，方便和报告/原始数据对照。
+ *   --profile=prod  生产版：只保留 par > 0 的关卡（当前 190 关），按保留顺序编号 1..N。
+ *                   实际对外开放多少关由 src/utils/level-config.js 的 OPEN_LEVELS 决定，
+ *                   这份数据始终写全量，改配置后重新编译即可生效，不必重跑本脚本。
  *   --profile=test  测试版：全量 665 关，编号与原始顺序一致，24 辑。
  *
  * 用法：
@@ -52,6 +53,13 @@ if (PROFILE !== 'prod' && PROFILE !== 'test') {
     console.error('--profile 只接受 prod 或 test，收到：' + PROFILE);
     process.exit(1);
 }
+
+/**
+ * 注意：这里刻意不提供「只生成前 N 关」的开关。
+ * 开放数量是运行期配置（src/utils/level-config.js 的 OPEN_LEVELS），数据始终写全量，
+ * 这样调 150 → 170 只需改一个数字重新编译，不用重跑导入、也不会出现「脚本说生成 150 关、
+ * 配置又说 170 关」两套真源打架的情况。
+ */
 
 const OUT_FILE = argValue('out')
     ? path.resolve(argValue('out'))
@@ -109,7 +117,7 @@ const allLevels = list.map((matrix, i) => {
 // prod 只留能算出步数的关卡（exact + ref）；test 全量
 const kept = PROFILE === 'prod' ? allLevels.filter((lv) => lv.parKind !== 'none') : allLevels;
 
-// 重编号：prod 从 1 连续排到 190，章节跟着重算，避免出现「第 12 关跳到第 15 关」
+// 重编号：prod 从 1 连续排到 N，章节跟着重算，避免出现「第 12 关跳到第 15 关」
 const levels = kept.map((lv, i) => ({
     ...lv,
     id: i + 1,
@@ -144,8 +152,10 @@ function writeFile(list_, chapters) {
     // 两份文件的头注释只有「规模」和「定位」不同，其余说明一致
     const intro =
         PROFILE === 'prod'
-            ? ` * 生产版关卡数据：只保留能算出步数的 ${list_.length} 关（exact + ref），
- * 按保留顺序重新编号 1..${list_.length}，每 ${PER_PAGE} 关一辑共 ${chapters.length} 辑。
+            ? ` * 生产版关卡数据：能算出步数的 ${list_.length} 关（exact + ref）全量写在这里，
+ * 按保留顺序编号 1..${list_.length}，每 ${PER_PAGE} 关一辑。
+ * 实际对外开放多少关由 level-config.js 的 OPEN_LEVELS 决定（默认 150）：改那个数字重新编译
+ * 即可生效，不需要重跑本脚本，所以这里保留全量，方便随时放开。
  * 原关卡号记在每关的 sourceId 上，需要和原始数据/求解报告对照时用它。
  * 算不出最优的关卡不进生产包：没有可比步数，评级和称号都无从判断。`
             : ` * 测试版关卡数据：全量 ${list_.length} 关，编号与原始顺序一致，
@@ -195,10 +205,34 @@ ${mapLines},
         })
         .join('\n');
 
-    const text = `${head}// 当前这份数据属于哪个环境：'prod' | 'test'
-const PROFILE = '${PROFILE}';
+    // 生产版多一层「按配置截断」：数据全量写进去，开放数量交给 level-config.js，
+    // 调 150 → 170 只改一个数字重新编译，不用重跑导入脚本。
+    const dataBlock =
+        PROFILE === 'prod'
+            ? `const ALL_LEVELS = [
+${body}
+];
 
-const CHAPTERS = [
+// 每辑关数：与选关页「7 列 × 4 行」的窗口一致
+const PER_PAGE = ${PER_PAGE};
+
+// 实际开放数量：读配置并夹在 [1, 全量数] 之间。
+// 写超（比如 300）按上限封顶，写 0 / 非法值视为全开，两种情况都不会出现空关卡。
+const OPEN_COUNT = Math.floor(Number(OPEN_LEVELS)) || ALL_LEVELS.length;
+const LEVEL_COUNT = Math.max(1, Math.min(OPEN_COUNT, ALL_LEVELS.length));
+
+// 对外只暴露前 LEVEL_COUNT 关。id 与下标对齐（1 起），
+// 调整开放数只是「截掉尾巴」或「补回尾巴」，1..N 编号不变，老存档不会错位。
+const LEVELS = ALL_LEVELS.slice(0, LEVEL_COUNT);
+
+// 章节跟着实际开放数重算：最后一辑可能不满 PER_PAGE 关
+const CHAPTERS = Array.from({ length: Math.ceil(LEVEL_COUNT / PER_PAGE) }, (_, i) => ({
+    id: i + 1,
+    name: '第 ' + (i + 1) + ' 辑',
+    from: i * PER_PAGE + 1,
+    to: Math.min((i + 1) * PER_PAGE, LEVEL_COUNT),
+}));`
+            : `const CHAPTERS = [
 ${chapterLines},
 ];
 
@@ -208,7 +242,23 @@ ${body}
 ];
 
 // 关卡总数：各处（进度、称号、HUD）都以它为准，不要再写死数字
-const LEVEL_COUNT = LEVELS.length;
+const LEVEL_COUNT = LEVELS.length;`;
+
+    // 生产版要从配置文件读开放数量，测试版全量 665 关、不参与截断
+    const importLine =
+        PROFILE === 'prod'
+            ? `// 开放关卡数由配置决定：改 src/utils/level-config.js 里的 OPEN_LEVELS，重新编译即生效
+// 这里必须带 .js 后缀：Vite 能省，但 tools/ 下的校验脚本用原生 node 跑，
+// node 的 ESM 解析不做扩展名补全，省了会 ERR_MODULE_NOT_FOUND
+import { OPEN_LEVELS } from './level-config.js';
+
+`
+            : '';
+
+    const text = `${head}${importLine}// 当前这份数据属于哪个环境：'prod' | 'test'
+const PROFILE = '${PROFILE}';
+
+${dataBlock}
 
 /**
  * 按关卡号取关卡。
@@ -250,7 +300,13 @@ function getLevelBySourceId(sourceId) {
 export { PROFILE, CHAPTERS, LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };
 `;
     fs.writeFileSync(OUT_FILE, text, 'utf8');
+    // 生产版写的是全量数据，实际开放数在构建时才由 level-config.js 决定，
+    // 所以提示里点明这一点，免得误以为「生成完就等于开放这么多关」
+    const openNote =
+        PROFILE === 'prod'
+            ? '；实际开放数量见 src/utils/level-config.js 的 OPEN_LEVELS'
+            : '';
     console.log(
-        '已写入 ' + OUT_FILE + '（' + list_.length + ' 关 / ' + chapters.length + ' 辑）'
+        '已写入 ' + OUT_FILE + '（' + list_.length + ' 关 / ' + chapters.length + ' 辑' + openNote + '）'
     );
 }

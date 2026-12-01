@@ -1,8 +1,10 @@
 /**
  * 关卡数据（由 tools/import-classic.js 生成，不要手改）
  *
- * 生产版关卡数据：只保留能算出步数的 190 关（exact + ref），
- * 按保留顺序重新编号 1..190，每 28 关一辑共 7 辑。
+ * 生产版关卡数据：能算出步数的 190 关（exact + ref）全量写在这里，
+ * 按保留顺序编号 1..190，每 28 关一辑。
+ * 实际对外开放多少关由 level-config.js 的 OPEN_LEVELS 决定（默认 150）：改那个数字重新编译
+ * 即可生效，不需要重跑本脚本，所以这里保留全量，方便随时放开。
  * 原关卡号记在每关的 sourceId 上，需要和原始数据/求解报告对照时用它。
  * 算不出最优的关卡不进生产包：没有可比步数，评级和称号都无从判断。
  *
@@ -21,21 +23,15 @@
  *
  * PROFILE 给进度存储用：两套关卡集编号语义不同，存档必须分开，否则会串档。
  */
+// 开放关卡数由配置决定：改 src/utils/level-config.js 里的 OPEN_LEVELS，重新编译即生效
+// 这里必须带 .js 后缀：Vite 能省，但 tools/ 下的校验脚本用原生 node 跑，
+// node 的 ESM 解析不做扩展名补全，省了会 ERR_MODULE_NOT_FOUND
+import { OPEN_LEVELS } from './level-config.js';
+
 // 当前这份数据属于哪个环境：'prod' | 'test'
 const PROFILE = 'prod';
 
-const CHAPTERS = [
-    { id: 1, name: '第 1 辑', from: 1, to: 28 },
-    { id: 2, name: '第 2 辑', from: 29, to: 56 },
-    { id: 3, name: '第 3 辑', from: 57, to: 84 },
-    { id: 4, name: '第 4 辑', from: 85, to: 112 },
-    { id: 5, name: '第 5 辑', from: 113, to: 140 },
-    { id: 6, name: '第 6 辑', from: 141, to: 168 },
-    { id: 7, name: '第 7 辑', from: 169, to: 190 },
-];
-
-// 关卡表：顺序即游戏顺序，数组下标 + 1 就是关卡号（id 必须与下标对齐）
-const LEVELS = [
+const ALL_LEVELS = [
     {
         id: 1,
         sourceId: 1,
@@ -4427,8 +4423,25 @@ const LEVELS = [
     },
 ];
 
-// 关卡总数：各处（进度、称号、HUD）都以它为准，不要再写死数字
-const LEVEL_COUNT = LEVELS.length;
+// 每辑关数：与选关页「7 列 × 4 行」的窗口一致
+const PER_PAGE = 28;
+
+// 实际开放数量：读配置并夹在 [1, 全量数] 之间。
+// 写超（比如 300）按上限封顶，写 0 / 非法值视为全开，两种情况都不会出现空关卡。
+const OPEN_COUNT = Math.floor(Number(OPEN_LEVELS)) || ALL_LEVELS.length;
+const LEVEL_COUNT = Math.max(1, Math.min(OPEN_COUNT, ALL_LEVELS.length));
+
+// 对外只暴露前 LEVEL_COUNT 关。id 与下标对齐（1 起），
+// 调整开放数只是「截掉尾巴」或「补回尾巴」，1..N 编号不变，老存档不会错位。
+const LEVELS = ALL_LEVELS.slice(0, LEVEL_COUNT);
+
+// 章节跟着实际开放数重算：最后一辑可能不满 PER_PAGE 关
+const CHAPTERS = Array.from({ length: Math.ceil(LEVEL_COUNT / PER_PAGE) }, (_, i) => ({
+    id: i + 1,
+    name: '第 ' + (i + 1) + ' 辑',
+    from: i * PER_PAGE + 1,
+    to: Math.min((i + 1) * PER_PAGE, LEVEL_COUNT),
+}));
 
 /**
  * 按关卡号取关卡。

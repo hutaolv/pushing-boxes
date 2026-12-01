@@ -101,16 +101,28 @@ const HONORS = [
  * 把进度压成称号判定需要的几个计数。
  * 注意 cleared 直接用 levels 的键数量，不依赖 progress.unlocked：
  * 测试模式下可以跳关通关，unlocked 会失真，而通关记录本身是准的。
+ *
+ * 但有一个前提必须守住：只统计「当前关卡集里真实存在的关号」。
+ * 生产版从 190 关收缩到 150 关后，老存档里 151~190 的记录还在缓存里，
+ * 不过滤的话首页会显示「已通关 190 / 150」、称号进度也会虚高。
+ * 这里只做读取过滤、不删除缓存：以后若重新放开关卡，这些记录会自动复活。
  * @param {object} progress loadProgress() 的返回值
  * @param {number} total 关卡总数
  */
 function summarize(progress, total) {
     const levels = (progress && progress.levels) || {};
     const keys = Object.keys(levels);
+    let cleared = 0;
     let perfectCount = 0;
     let noUndoClears = 0;
     keys.forEach((key) => {
+        const id = Number(key);
+        // 关号必须是 1..total 的整数，其它（越界的旧记录、被手改的脏键）一律跳过
+        if (!isFinite(id) || id < 1 || id > total || Math.floor(id) !== id) {
+            return;
+        }
         const record = levels[key];
+        cleared += 1;
         if (record.perfect) {
             perfectCount += 1;
         }
@@ -118,7 +130,6 @@ function summarize(progress, total) {
             noUndoClears += 1;
         }
     });
-    const cleared = keys.length;
     return {
         total,
         cleared,
@@ -126,7 +137,7 @@ function summarize(progress, total) {
         noUndoClears,
         // remain 只用于展示「还差几关」，不做判定
         remain: Math.max(0, total - cleared),
-        unlocked: (progress && progress.unlocked) || 1,
+        unlocked: Math.min((progress && progress.unlocked) || 1, total),
     };
 }
 

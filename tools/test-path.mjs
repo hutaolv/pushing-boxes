@@ -107,9 +107,14 @@ for (const profile of profiles) {
         hasProblem = true;
         continue;
     }
-    // 关卡数据同样是 ESM，复制后 import
+    // 关卡数据同样是 ESM，复制成 .mjs 后 import（避免 node 按 CommonJS 试探解析）。
+    // 副本落在 tools/ 下，production 数据里的 `from './level-config.js'` 会失效，
+    // 所以复制时把它改写成相对 tools/ 的路径——不改的话会 ERR_MODULE_NOT_FOUND。
     const dataTmp = path.join(HERE, '.test-path-levels-' + profile + '.mjs');
-    fs.copyFileSync(src, dataTmp);
+    const dataCode = fs
+        .readFileSync(src, 'utf8')
+        .replace("from './level-config.js'", "from '../src/utils/level-config.js'");
+    fs.writeFileSync(dataTmp, dataCode);
     const data = await import('file://' + dataTmp.replace(/\\/g, '/') + '?t=' + Date.now());
 
     let levelOk = 0;

@@ -286,7 +286,7 @@ export default {
             const level = getLevel(id);
             this.game = createGame(level);
             this.levelId = level.id;
-            // 关卡号补三位：生产版 190 关、测试版 665 关都够用，两位会把 100 显示成 00
+            // 关卡号补三位：生产版 150 关、测试版 665 关都够用，两位会把 100 显示成 00
             this.levelPad = String(level.id).padStart(3, '0');
             this.levelName = level.name;
             this.chapterName = getChapter(level.chapter).name;

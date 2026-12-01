@@ -3,6 +3,9 @@
  * ------------------------------------------------------------------
  * 这里只放「影响玩法规则 / 界面展示」的开关，页面和工具函数统一从这里读取，
  * 避免把 true / false 这类魔法值散落在各个页面里，将来要改只需动这一个文件。
+ *
+ * 注意：**关卡开放数量不在这里**。关卡数是数据层面的量（决定 level-data.prod.js
+ * 导出多少关），由 src/utils/level-config.js 的 OPEN_LEVELS 控制，改那个文件。
  */
 
 import { PROFILE } from '@level-data';
@@ -20,7 +23,7 @@ const APP_CONFIG = {
     /**
      * 关卡解锁策略，优先级从高到低：
      * 1. 构建时显式指定（npm run dev/build:mp-weixin:open 或 uni-profile 传 --strict / --open）
-     *    - 'open'   → false，全部关卡直接可玩；生产 190 关数据也能这样打，用于验收
+     *    - 'open'   → false，全部关卡直接可玩；生产 150 关数据也能这样打，用于验收
      *    - 'strict' → true，即使打的是测试数据也强制按顺序通关
      * 2. 未指定时跟随数据 profile：
      *    生产包（PROFILE = 'prod'）→ true，正式玩法，必须通关前一关；

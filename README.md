@@ -3,10 +3,12 @@
 经典推箱子：只能推不能拉、一次只能推一个箱子、不能把箱子推进死角（除非那是目标点）。
 
 **关卡模板参考来源于 [gallery.selfboot.cn 的推箱子关卡集](https://gallery.selfboot.cn/zh/games/sokoban/more)**，
-共 **665 关**，全部导入到测试版；生产版只放出其中能算出步数的 **190 关**。
+共 **665 关**，全部导入到测试版；生产版只放出其中能算出步数的 **150 关**。
 
 > 关卡步数说明：665 关里有 190 关能算出步数（176 关精确最优 + 14 关参考解），其余 475 关因为箱子太多
 > （后段动辄几十上百个箱子）算不出最优，没有可比步数，评级和称号都无从判断——这 475 关只存在于测试版。
+> 能算出步数的 190 关里，生产版再截掉末尾 40 关（详见下文「关卡规模」），因为那批关平均要 222 步、
+> 最长 498 步，手机上走完一关要好几分钟，体验被拖垮。
 > 详见下文「两套环境」。
 
 ## 操作方式
@@ -33,8 +35,8 @@
 
 | | 生产版 | 测试版 |
 |---|---|---|
-| 关卡数 | **190 关**（只有能算出步数的） | **665 关**（全量） |
-| 编号 | 重新编号 1~190，共 7 辑 | 原始顺序 1~665，共 24 辑 |
+| 关卡数 | **150 关**（能算出步数的前 150 关，可配置） | **665 关**（全量） |
+| 编号 | 重新编号 1~150，共 6 辑 | 原始顺序 1~665，共 24 辑 |
 | 解锁规则 | 必须按顺序通关 | 全部开放，`TEST MODE` 角标 |
 | 存档 key | `sokoban:progress:v4:prod` | `sokoban:progress:v4:test` |
 | 编译产物 | 约 220KB | 约 428KB |
@@ -43,6 +45,39 @@
 否则同一台手机上先装测试版再装生产版，进度会张冠李戴。
 
 切换靠构建命令，见下文「开发」「发布」。
+
+## 关卡规模：为什么默认 150 关，以及怎么改成别的数字
+
+能算出步数的是 190 关，但生产版默认只开放**前 150 关**，末尾 40 关先收起来。这不是随便截的：
+
+| 区间（生产版编号） | 平均 par | 最长 par | 单关最多箱数 |
+|---|---|---|---|
+| 1–75 | 61 步 | 189 | 8 |
+| 76–150 | 133 步 | 290 | 12 |
+| 151–190（默认隐藏） | **222 步** | **498** | **17** |
+
+截掉的这 40 关平均要 222 步、最长近 500 步，手机上走完一关要好几分钟，中途失误还得整段重来，
+「玩到一半就退出」的概率极高。先把这批收起来，保留「一关能一口气玩完」的节奏。
+
+**想改开放数量，只改一个数字：**
+
+```js
+// src/utils/level-config.js
+const OPEN_LEVELS = 150;   // 写 170 就开放 170 关，写 0 或非法值 = 全开
+```
+
+改完重新编译（`npm run build:mp-weixin`）即生效，**不需要重跑导入脚本**，也不用动
+`level-data.prod.js`（那是生成物，重跑 `import-classic.js` 会整份覆盖）。
+
+规则：
+
+- 上限是「能算出步数的关卡总数」，当前 190 关，写超了（比如 300）自动按 190 封顶；
+- 编号始终是 1..N 连续，章节按每 28 关一辑重算，最后一辑可能不满 28 关；
+- 调大调小只是「截掉尾巴 / 补回尾巴」，老存档的 1..N 编号不会错位，
+  被隐藏关卡的历史记录也不会被删（见 `honors.js` 的 `summarize`），调回来就自动复活。
+
+> 实现方式：`level-data.prod.js` 里存全量 190 关（`ALL_LEVELS`），再用 `OPEN_LEVELS` 切片出
+> `LEVELS` / `LEVEL_COUNT` / `CHAPTERS`。测试版不受影响，始终是 665 关全量。
 
 ## 目录说明
 
@@ -65,9 +100,9 @@ tools/lib/               # 关卡装配、地图求解等被脚本复用的小�
 
 ```bash
 npm install
-npm run dev:mp-weixin        # 生产版：190 关，必须按顺序通关
+npm run dev:mp-weixin        # 生产版：150 关，必须按顺序通关
 npm run dev:mp-weixin:test   # 测试版：665 关，全部开放
-npm run dev:mp-weixin:open   # 生产版 190 关，但全部开放（验收生产关卡用）
+npm run dev:mp-weixin:open   # 生产版 150 关，但全部开放（验收生产关卡用）
 ```
 
 然后用微信开发者工具「导入项目」，目录选**编译产物目录**：
@@ -97,9 +132,9 @@ node tools/set-appid.cjs    # 把 AppID 写进 dist/*/mp-weixin/project.config.j
 ## 发布 / 真机预览
 
 ```bash
-npm run build:mp-weixin         # 生产版：只含 190 关，必须按顺序通关
+npm run build:mp-weixin         # 生产版：只含 150 关，必须按顺序通关
 npm run build:mp-weixin:test    # 测试版：全量 665 关，全部开放
-npm run build:mp-weixin:open    # 生产版 190 关，全部开放（真机验收用，不可上传）
+npm run build:mp-weixin:open    # 生产版 150 关，全部开放（真机验收用，不可上传）
 node tools/set-appid.cjs
 ```
 
@@ -111,14 +146,14 @@ node tools/set-appid.cjs
 
 影响玩法的开关集中在 `src/utils/app-config.js`，判定入口 `isLevelLocked()`。
 
-**数据范围**（190 关 / 665 关）和**解锁策略**（按顺序 / 全部开放）是两个独立维度，
+**数据范围**（150 关 / 665 关）和**解锁策略**（按顺序 / 全部开放）是两个独立维度，
 可以自由组合，分别由 `APP_PROFILE` 和 `APP_UNLOCK` 决定：
 
 | 组合 | 数据 | 解锁 | 用途 |
 |---|---|---|---|
-| `npm run build:mp-weixin` | 190 关 | 按顺序 | 正式发布 |
+| `npm run build:mp-weixin` | 150 关 | 按顺序 | 正式发布 |
 | `npm run build:mp-weixin:test` | 665 关 | 全部开放 | 验收全部关卡 |
-| `npm run build:mp-weixin:open` | 190 关 | 全部开放 | 验收生产版关卡，不用从头推 |
+| `npm run build:mp-weixin:open` | 150 关 | 全部开放 | 验收生产版关卡，不用从头推 |
 
 不显式指定解锁策略时，默认跟随数据 profile：`prod → strict`、`test → open`。
 
@@ -140,8 +175,9 @@ strictUnlock: UNLOCK_MODE === 'strict' ? true : UNLOCK_MODE === 'open' ? false :
 ## 关键文件
 
 - `src/utils/app-config.js` 全局配置开关（关卡解锁策略，默认值由构建 profile 决定）
+- `src/utils/level-config.js` **关卡开放数量**（`OPEN_LEVELS`，改数字重新编译即生效，见「关卡规模」）
 - `src/utils/game-engine.js` 游戏引擎（移动 / 推箱 / 撤销 / 重玩 / 死角检测）
-- `src/utils/level-data.prod.js` 生产版数据：**190 关 / 7 辑**，由 `import-classic.js --profile=prod` 生成
+- `src/utils/level-data.prod.js` 生产版数据：全量 190 关，实际开放数由 `level-config.js` 的 `OPEN_LEVELS` 决定（默认 150 关 / 6 辑）
 - `src/utils/level-data.test.js` 测试版数据：**665 关 / 24 辑**，由 `import-classic.js --profile=test` 生成
 - `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`，key 按 profile 分开）
 - `src/utils/honors.js` 荣誉称号判定
@@ -159,7 +195,7 @@ strictUnlock: UNLOCK_MODE === 'strict' ? true : UNLOCK_MODE === 'open' ? false :
 ```bash
 node tools/full-scan.js               # 求解全部 665 关（8 线程），写 tools/data/solve-report.json
 node tools/full-scan.js --resume --exact=8000   # 只重算上次失败的关卡，加大预算续跑
-node tools/import-classic.js --profile=prod   # 写生产版数据（190 关，重编号）
+node tools/import-classic.js --profile=prod   # 写生产版数据（全量 190 关，重编号）
 node tools/import-classic.js --profile=test   # 写测试版数据（665 关）
 node tools/import-classic.js --profile=prod --dry   # 只打印统计，不写文件
 node tools/verify-play.mjs            # 用真实引擎回放两份数据的全部解法
@@ -244,13 +280,13 @@ itemsPerPage = itemsPerRow * rowsPerPage;
    或 `--only=319,400` 精确点名补跑某几关；
 2. `node tools/import-classic.js --profile=prod` / `--profile=test` 读报告 + 原始数据，
    转字符画、按 28 关一辑切分，分别写 `level-data.prod.js` / `level-data.test.js`；
-   生产版在这一步过滤掉 `parKind = none` 的关卡并重新编号；
+   生产版在这一步过滤掉 `parKind = none` 的关卡并重新编号（开放多少关由 `level-config.js` 决定）；
 3. `node tools/verify-play.mjs` 用**真实游戏引擎**回放每条解法，确认能通关且步数等于 `par`。
 
 ### 关卡命名
 
 名字存在 `tools/data/level-names.json`，结构是 `{ 原始关号: '名字' }`。**键用原始关号而不是
-生产版关号**：生产版把 190 关重编号成 1..190，同一个数字在两套环境里指向不同地图，只有原始
+生产版关号**：生产版把可算出步数的 150 关重编号成 1..150，同一个数字在两套环境里指向不同地图，只有原始
 关号是稳定标识——用做键，同一张地图在生产版和测试版里名字才会一致。
 
 名字由 `tools/gen-level-names.js` 里的 `NAMES` 数组生成，改名字只改那个数组再重跑：

@@ -73,7 +73,7 @@ export default {
 
     methods: {
         /**
-         * 关卡号补零成三位（001 / 042 / 190）：生产 190 关、测试 665 关都够用，两位会把 100 显示成 00 */
+         * 关卡号补零成三位（001 / 042 / 150）：生产 150 关、测试 665 关都够用，两位会把 100 显示成 00 */
         pad(id) {
             return String(id).padStart(3, '0');
         },
@@ -90,6 +90,11 @@ export default {
          */
         buildList() {
             const progress = loadProgress();
+            // 老存档的 unlocked 可能还停在 190（关卡集收缩到 150 关之前打到的）。
+            // 直接拿来比较不会误锁关卡，但会让「默认展开当前进度所在那一辑」失效——
+            // 190 落在任何一辑的区间之外，结果是进页面所有辑都收着。这里夹一次上限。
+            // 缓存里的原值不动：以后若把关卡放回去，进度还能接上。
+            const unlocked = Math.min(Math.max(progress.unlocked, 1), LEVEL_COUNT);
             let cleared = 0;
 
             // 配置开关可能被热更新改过，每次进页面都同步一次，避免沿用上次的旧值
@@ -99,7 +104,7 @@ export default {
                 const levels = LEVELS.filter((level) => level.chapter === chapter.id).map((level) => {
                     const record = getLevelRecord(progress, level.id);
                     // 测试模式下这里恒为 false，所有关卡都可点
-                    const locked = isLevelLocked(level.id, progress.unlocked);
+                    const locked = isLevelLocked(level.id, unlocked);
                     if (record) {
                         cleared += 1;
                     }
@@ -132,7 +137,7 @@ export default {
                 const open =
                     this.openChapters[chapter.id] !== undefined
                         ? this.openChapters[chapter.id]
-                        : chapter.from <= progress.unlocked && progress.unlocked <= chapter.to;
+                        : chapter.from <= unlocked && unlocked <= chapter.to;
                 return {
                     open,
                     id: chapter.id,
