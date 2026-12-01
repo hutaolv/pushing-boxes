@@ -48,8 +48,9 @@
                     </view>
                 </view>
 
-                <!-- 点击落点提示：300ms 淡出，只为让玩家确认点到了哪一格（大地图单格只有 8px） -->
-                <view v-if="tapMark" class="tap-mark" :style="tapMark"></view>
+                <!-- 点击落点提示：走路期间常亮闪烁，到达后 320ms 淡出。
+                     blink 类负责「一直闪」，flash 类负责「收尾」，见 methods.showTapMark -->
+                <view v-if="tapMark" :class="['tap-mark', tapMarkBlink ? 'blink' : 'flash']" :style="tapMark"></view>
 
                 <!-- 动态层：箱子。onGoal 时换成金色描边，一眼看出哪些已就位 -->
                 <view v-for="box in boxes" :key="box.id" class="crate" :style="box.style">
@@ -216,6 +217,8 @@ export default {
             walkBatch: 0,
             // 落点高亮的 style 字符串，空串表示不显示
             tapMark: '',
+            // true = 闪烁态（自动行走过程中一直闪）；false = 收尾淡出态（320ms 后消失）
+            tapMarkBlink: false,
             tapMarkTimer: null,
         };
     },
@@ -463,10 +466,13 @@ export default {
             // 点击移动绝不推箱，一次误点就可能把箱子送进死角，推箱始终留给玩家手动决定
             if (!path) {
                 this.buzz();
+                // 走不过去就别让高亮一直闪，否则玩家会以为还在赶路
+                this.fadeTapMark();
                 return;
             }
             // 空数组 = 已经站在这格上，不用动
             if (!path.length) {
+                this.fadeTapMark();
                 return;
             }
             this.startWalk(path);
@@ -491,7 +497,11 @@ export default {
                 .exec();
         },
 
-        /** 落点高亮闪一下：320ms 后清空；连续点击时重置计时器，不会残留旧标记 */
+        /**
+         * 落点高亮：切到闪烁态并常驻。
+         * 高亮不再「闪一下就消失」——走路要几秒，玩家得能一直看到目标格在哪，
+         * 只有到达（finishWalk）或被手动操作打断（stopWalk）时才调用 fadeTapMark 收尾。
+         */
         showTapMark(row, col) {
             const cell = this.cell;
             this.tapMark =
@@ -504,6 +514,24 @@ export default {
                 'px;height:' +
                 cell +
                 'px;';
+            this.tapMarkBlink = true;
+            // 上一段残留的收尾计时器必须清掉，否则新标记刚亮起就会被它抹掉
+            if (this.tapMarkTimer) {
+                clearTimeout(this.tapMarkTimer);
+                this.tapMarkTimer = null;
+            }
+        },
+
+        /**
+         * 落点高亮收尾：从闪烁态切到淡出态，320ms 后清空。
+         * 不直接删元素是因为硬切会「啪」一下消失，淡出更像落子收束。
+         */
+        fadeTapMark() {
+            if (!this.tapMark) {
+                return;
+            }
+            // 换 class 触发 .tap-mark.flash 动画；两个 keyframes 名字不同，动画会从头播
+            this.tapMarkBlink = false;
             if (this.tapMarkTimer) {
                 clearTimeout(this.tapMarkTimer);
             }
@@ -520,8 +548,10 @@ export default {
          * @param {Array<{dr:number,dc:number}>} path findPath 返回的方向序列
          */
         startWalk(path) {
-            // 上一段先结算（把已走的步数记进 walkBatch），再开始新的一段
-            this.stopWalk();
+            // 上一段先结算（把已走的步数记进 walkBatch），再开始新的一段。
+            // 这里用 haltWalk 而不是 stopWalk：落点高亮是刚点下的那一格，
+            // 走 stopWalk 会顺手把它淡出，等于新标记亮不起来
+            this.haltWalk();
             const token = this.walkToken + 1;
             this.walkToken = token;
             this.walkMoved = 0;
@@ -563,16 +593,18 @@ export default {
             this.walkBatch = this.walkMoved;
             this.walkMoved = 0;
             this.render();
+            // 已经站到目标格上，高亮可以收了
+            this.fadeTapMark();
             if (this.game.isWin()) {
                 this.handleWin();
             }
         },
 
         /**
-         * 停掉正在进行的自动行走。
-         * 已走的步数会结算进 walkBatch：中途改点别处时，撤销仍能退回上一段的起点。
+         * 只停行走，不动落点高亮。
+         * startWalk 复用它：新一段连线刚开始，高亮要留着继续闪。
          */
-        stopWalk() {
+        haltWalk() {
             if (this.walkTimer) {
                 clearTimeout(this.walkTimer);
                 this.walkTimer = null;
@@ -583,6 +615,17 @@ export default {
                 this.walkBatch = this.walkMoved;
                 this.walkMoved = 0;
             }
+        },
+
+        /**
+         * 停掉正在进行的自动行走，并收起落点高亮。
+         * 已走的步数会结算进 walkBatch：中途改点别处时，撤销仍能退回上一段的起点。
+         */
+        stopWalk() {
+            this.haltWalk();
+            // 手动方向键 / 撤销 / 重玩 / 换关都会走到这里：
+            // 这些操作之后目标格已经不作数了，高亮必须跟着消失
+            this.fadeTapMark();
         },
 
         /** 走动时只刷新小人位置与步数：地形和箱子都没变，没必要重建 cells */
@@ -943,9 +986,11 @@ export default {
     overflow: hidden;
 }
 
-/* 点击落点高亮：320ms 闪一下再淡出，只为让玩家确认「点到了哪一格」。
-   用 CSS animation 而不是 JS 改透明度 —— 连续点击时新元素会自动从第一帧重播，
-   不需要在页面里维护淡入淡出状态。 */
+/* 点击落点高亮：走路期间一直闪，到达后淡出。
+   两种状态用两个 class 切换，不靠 JS 改透明度：
+   - blink：常驻闪烁（infinite），玩家在路上始终能看见目标格；
+   - flash：收尾，320ms 淡出后由 JS 把元素清掉。
+   两个 keyframes 名字不同，class 一换动画就从第一帧重播，连点新格子时会自然「重新亮起」。 */
 .tap-mark {
     position: absolute;
     left: 0;
@@ -956,7 +1001,30 @@ export default {
     background-color: rgba(255, 236, 200, 0.16);
     box-shadow: 0 0 12rpx rgba(255, 214, 140, 0.5);
     pointer-events: none;
+}
+
+.tap-mark.blink {
+    animation: tap-mark-blink 900ms ease-in-out infinite;
+}
+
+.tap-mark.flash {
     animation: tap-mark-fade 320ms ease-out forwards;
+}
+
+/* 闪烁：亮到 30% 再回满，留一段「全亮」的停留，避免一直处在半透明状态看不清 */
+@keyframes tap-mark-blink {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.3;
+        transform: scale(0.96);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
 }
 
 @keyframes tap-mark-fade {
