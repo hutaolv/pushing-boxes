@@ -134,7 +134,7 @@
                         <text class="win-label mono">MOVES</text>
                     </view>
                     <view class="win-stat">
-                        <text class="win-num mono">{{ par }}</text>
+                        <text class="win-num mono">{{ parText }}</text>
                         <text class="win-label mono">BEST</text>
                     </view>
                     <view class="win-stat">
@@ -185,6 +185,9 @@ export default {
             levelName: '',
             chapterName: '',
             par: 0,
+            // parKind: 'exact' 最优 / 'ref' 参考解 / 'none' 未算出（par 为 0，界面显示 —）
+            parKind: 'none',
+            parText: '--',
             bestText: '--',
             // cell 是单格像素边长，computeLayout() 里按窗口大小算出来，
             // 棋盘和每个格子都用绝对定位 + 这个值拼 style 字符串
@@ -237,16 +240,21 @@ export default {
             const level = getLevel(id);
             this.game = createGame(level);
             this.levelId = level.id;
-            this.levelPad = ('0' + level.id).slice(-2);
+            // 关卡号补三位：总量 665，两位会把 100 显示成 00
+            this.levelPad = String(level.id).padStart(3, '0');
             this.levelName = level.name;
             this.chapterName = getChapter(level.chapter).name;
             this.par = level.par;
+            this.parKind = level.parKind || 'none';
+            // 未算出最优的关卡不显示数字，避免出现「BEST 0」这种误导
+            this.parText = level.par > 0 ? String(level.par) : '--';
             this.isLast = level.id >= LEVEL_COUNT;
             this.showWin = false;
             this.newHonors = [];
 
             const record = getLevelRecord(loadProgress(), level.id);
-            this.bestText = record ? String(record.bestSteps) : '--';
+            // 没通关过就显示关卡的理论步数（没有就显示 --），让玩家进场前知道目标
+            this.bestText = record ? String(record.bestSteps) : this.parText;
 
             uni.setNavigationBarTitle({
                 title: '推箱子',
@@ -273,8 +281,10 @@ export default {
             this.pageStyle = 'height:' + winH + 'px;';
             const availW = winW - 40;
             const availH = Math.max(220, winH - 366);
+            // 下限从 22 降到 8：后半段有 33 列宽、25 行高的大关卡，
+            // 22px 会把棋盘撑到 700 多像素，手机上直接被裁掉；小格子虽然粗糙，但至少完整可见
             const cell = Math.max(
-                22,
+                8,
                 Math.min(58, Math.floor(Math.min(availW / this.game.width, availH / this.game.height)))
             );
             this.cell = cell;
@@ -433,10 +443,16 @@ export default {
             let grade = 'B';
             let gradeClass = 'grade-b';
             let comment = '稳妥搬运 · 箱子全到位了';
-            if (steps <= par) {
+            if (this.parKind === 'none') {
+                // 大关卡算不出最优步数，就没有「差多少」这个概念，直接不给评级
+                grade = '—';
+                comment = '搬运完成 · 本关未计算最优步数';
+            } else if (steps <= par) {
                 grade = 'S';
                 gradeClass = 'grade-s';
-                comment = '完美路线 · 一步都没多走';
+                comment = this.parKind === 'ref'
+                    ? '完美路线 · 追平了参考解'
+                    : '完美路线 · 一步都没多走';
             } else if (steps <= Math.ceil(par * 1.25)) {
                 grade = 'A';
                 gradeClass = 'grade-a';

@@ -1,3 +1,9 @@
+import { LEVELS } from './level-data';
+
+// 能算出步数的关卡数（par > 0）。后段大关卡算不出最优，也就拿不到「最优步数」，
+// 所以「完美主义」这类称号只能按这个基数算比例，按总关数算会永远达不成。
+const RATED_COUNT = Math.max(1, LEVELS.filter((lv) => lv.par > 0).length);
+
 /**
  * 荣誉称号：全部由本地进度推导，不写死在存档里。
  * 这样即使缓存被清、或者以后调整关卡数量，称号判断依然一致。
@@ -85,7 +91,7 @@ const HONORS = [
         key: 'flawless',
         emblem: '完',
         name: '完美主义',
-        desc: '{n} 关走出最优步数（总量的 30%）',
+        desc: '{n} 关走出最优步数（有步数可比的关卡里的 30%）',
         metric: 'perfectCount',
         target: { ratio: 0.3 },
     },
@@ -133,12 +139,14 @@ function summarize(progress, total) {
  * 把称号定义里的 target 换算成具体关数。
  * 比例写法至少给 1，避免关卡总数很小的时候算出 0，导致称号一进游戏就白送。
  */
-function resolveTarget(target, total) {
+function resolveTarget(target, total, metric) {
     if (target === 'total') {
         return total;
     }
     if (target && typeof target === 'object' && target.ratio) {
-        return Math.max(1, Math.round(total * target.ratio));
+        // 「最优步数」类的比例按可评级的关卡数算，其余按总关数算
+        const base = metric === 'perfectCount' ? RATED_COUNT : total;
+        return Math.max(1, Math.round(base * target.ratio));
     }
     return Number(target) || 1;
 }
@@ -151,7 +159,7 @@ function resolveTarget(target, total) {
 function evaluate(progress, total) {
     const summary = summarize(progress, total);
     return HONORS.map((honor) => {
-        const target = resolveTarget(honor.target, total);
+        const target = resolveTarget(honor.target, total, honor.metric);
         const current = Math.min(summary[honor.metric] || 0, target);
         return {
             key: honor.key,

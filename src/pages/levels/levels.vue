@@ -8,10 +8,12 @@
         </view>
 
         <!-- 按章节分组渲染：每组顶部有编号 / 章节名 / 通过数 + 进度条 -->
+        <!-- 665 关 × 每关 4 个节点，一次全渲染会明显卡顿，所以默认只展开当前进度所在的那一辑，点标题切换 -->
         <view class="chapter" v-for="sec in sections" :key="sec.id">
-            <view class="chapter-head">
+            <view class="chapter-head" @tap="toggleChapter(sec)">
                 <view class="chapter-left">
-                    <text class="chapter-no mono">CH.{{ pad(sec.id) }}</text>
+                    <text class="chapter-arrow mono">{{ sec.open ? '▾' : '▸' }}</text>
+                    <text class="chapter-no mono">CH.{{ padChapter(sec.id) }}</text>
                     <text class="chapter-name">{{ sec.name }}</text>
                 </view>
                 <text class="chapter-count mono">{{ sec.cleared }}/{{ sec.total }}</text>
@@ -20,7 +22,7 @@
                 <view class="chapter-fill" :style="'width:' + sec.percent + '%'"></view>
             </view>
 
-            <view class="grid">
+            <view class="grid" v-if="sec.open">
                 <!-- 关卡卡片：locked 只换配色不改文案（仍显示关名，让玩家知道后面有什么） -->
                 <view
                     v-for="item in sec.levels"
@@ -53,6 +55,8 @@ export default {
             total: LEVEL_COUNT,
             cleared: 0,
             sections: [],
+            // 记录用户手动展开/收起的辑（id -> bool），onShow 重建列表时用它恢复
+            openChapters: {},
             // 当前是否为「必须按顺序通关」的正式玩法，模板据此切换提示文案
             strictUnlock: isStrictUnlock(),
         };
@@ -63,9 +67,20 @@ export default {
     },
 
     methods: {
-        /** 关卡号补零成两位，01 / 09 / 99，等宽字下宽度才一致 */
+        /** 关卡号补零成三位（001 / 042 / 665）：总量已经上三位数，两位会把 100 显示成 00 */
         pad(id) {
+            return String(id).padStart(3, '0');
+        },
+
+        /** 章节号仍是两位：24 辑，两位够用 */
+        padChapter(id) {
             return ('0' + id).slice(-2);
+        },
+
+        /** 展开 / 收起某一辑，只改这一项，不重建整个列表 */
+        toggleChapter(sec) {
+            sec.open = !sec.open;
+            this.openChapters[sec.id] = sec.open;
         },
 
         /**
@@ -93,7 +108,13 @@ export default {
                             ? '最优 ' + record.bestSteps + ' 步'
                             : '最佳 ' + record.bestSteps + ' 步';
                     } else if (!locked) {
-                        metaText = level.boxes + ' 箱 · 最优 ' + level.par + ' 步';
+                        // parKind 决定用词：exact 是证明过的最优，ref 只是参考值，none 则没有可比步数
+                        metaText = level.boxes + ' 箱';
+                        if (level.parKind === 'exact') {
+                            metaText += ' · 最优 ' + level.par + ' 步';
+                        } else if (level.parKind === 'ref') {
+                            metaText += ' · 参考 ' + level.par + ' 步';
+                        }
                     }
                     return {
                         id: level.id,
@@ -106,7 +127,13 @@ export default {
                     };
                 });
                 const done = levels.filter((item) => item.cleared).length;
+                // 没有手动操作过时，默认只展开「当前进度所在」的那一辑
+                const open =
+                    this.openChapters[chapter.id] !== undefined
+                        ? this.openChapters[chapter.id]
+                        : chapter.from <= progress.unlocked && progress.unlocked <= chapter.to;
                 return {
+                    open,
                     id: chapter.id,
                     name: chapter.name,
                     from: chapter.from,
@@ -186,6 +213,14 @@ export default {
 .chapter-left {
     display: flex;
     align-items: baseline;
+}
+
+/* 折叠箭头：展开时朝下，收起时朝右，宽高固定避免文案跳动 */
+.chapter-arrow {
+    width: 28rpx;
+    margin-right: 6rpx;
+    font-size: 20rpx;
+    color: #7b828a;
 }
 
 .chapter-no {

@@ -3,8 +3,11 @@
 经典推箱子：只能推不能拉、一次只能推一个箱子、不能把箱子推进死角（除非那是目标点）。
 
 **关卡严格取自 [gallery.selfboot.cn 的推箱子关卡集](https://gallery.selfboot.cn/zh/games/sokoban/more)**，
-地图与顺序都与原站一致（原站共 565 关、约 56 页，每页 10 关）。目前导入**第 1–3 页共 30 关**，
-分三辑；每关的 `par`（最优步数）由 A* 精确求出，通关按步数评级，另有 9 个持久荣誉称号。
+地图、顺序、分页都与原站一致：原站 24 页 × 每页 28 关，共 **665 关**，本项目全量导入，分 24 辑。
+
+> 关卡步数说明：190 关能算出步数（176 关精确最优 + 14 关参考解），其余 475 关因为箱子太多
+> （原站后段动辄几十上百个箱子）算不出最优，界面上 BEST 显示 `—`、不参与评级，但**依然可以正常通关**。
+> 详见下文「关卡来源」。
 
 ## 目录说明
 
@@ -13,7 +16,8 @@ src/                    # 小程序源码（真正的代码都在这里）
 dist/dev/mp-weixin/     # 开发版编译产物（npm run dev:mp-weixin 生成）
 dist/build/mp-weixin/   # 发布版编译产物（npm run build:mp-weixin 生成）
 tools/                  # 开发期脚本，不参与打包
-tools/data/              # 关卡原始数据快照（sokoban-more.json，565 关）
+tools/data/              # 关卡原始数据（levels.json 100 关 + more.json 565 关）与求解报告
+tools/lib/               # 关卡装配、地图求解等被脚本复用的小模块
 ```
 
 小程序没有根目录下的 `app.json`，因为 `app.json` 是 uni-app 编译时生成到 `dist/*/mp-weixin/` 里的。
@@ -83,7 +87,7 @@ const APP_CONFIG = {
 
 - `src/utils/app-config.js` 全局配置开关（关卡解锁策略）
 - `src/utils/game-engine.js` 游戏引擎（移动 / 推箱 / 撤销 / 重玩 / 死角检测）
-- `src/utils/level-data.js` 30 关数据（三辑，取自 gallery 原站 1–3 页；`par` 为 A* 求得的最优步数、`pushes` 为最优解里的推箱次数）
+- `src/utils/level-data.js` 665 关数据（24 辑，取自 gallery 原站全部 24 页）；每关带 `par`、`parKind`（`exact` 最优 / `ref` 参考解 / `none` 未算出）、`boxes`、`goals`
 - `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`）
 - `src/utils/honors.js` 荣誉称号判定
 - `src/pages/{index,levels,game,honors}` 首页 / 选关 / 对局 / 称号
@@ -92,10 +96,11 @@ const APP_CONFIG = {
 ## 开发期脚本（`tools/`，不参与打包）
 
 ```bash
-node tools/import-classic.js          # 从 tools/data/sokoban-more.json 导入第 1-3 页，写回 level-data
-node tools/import-classic.js --pages=1,2,3,4,5,6   # 导入更多页（每页 10 关，顺序同原站）
-node tools/import-classic.js --dry    # 只打印每关的 par/pushes 与耗时，不写文件
-node tools/verify-play.mjs            # 用真实引擎回放最优解，抽查 15 关（加 all 跑全量）
+node tools/full-scan.js               # 求解全部 665 关（8 线程），写 tools/data/solve-report.json
+node tools/full-scan.js --resume --exact=8000   # 只重算上次失败的关卡，加大预算续跑
+node tools/import-classic.js          # 读求解报告 + 原始数据，写回 src/utils/level-data.js
+node tools/import-classic.js --dry    # 只打印统计，不写文件
+node tools/verify-play.mjs            # 用真实引擎回放解法，抽查 15 关（加 all 跑全量）
 node tools/gen-brick.cjs              # 重新生成砖墙贴图（brick-tile.png / brick-tile.txt）
 node tools/set-appid.cjs              # 把本机 AppID 写进产物配置（见上文）
 
@@ -106,12 +111,32 @@ node tools/select-levels.js           # 只重挑 99 关
 
 ## 关卡来源
 
-原始数据：`https://gallery.selfboot.cn/zh/games/sokoban/more`（数据文件 `more.json`，
-镜像自 [selfboot/ai_gallery](https://github.com/selfboot/ai_gallery)），本地快照在
-`tools/data/sokoban-more.json`，**顺序即原站展示顺序**，共 565 关。
+原站是 Next.js 客户端渲染，HTML 里没有地图，真正的数据在
+[selfboot/ai_gallery](https://github.com/selfboot/ai_gallery) 仓库：
 
-原站分页是按窗口尺寸算的（`itemsPerRow × rowsPerPage`），用户看到的 56 页对应每页 10 关，
-所以导入脚本按 `PER_PAGE = 10` 切页：第 1 页 = 第 1–10 关，第 2 页 = 11–20，第 3 页 = 21–30。
+| 文件 | 内容 |
+|---|---|
+| `src/app/[lang]/games/sokoban/levels.json` | 主关卡 100 关 |
+| `src/app/[lang]/games/sokoban/more/more.json` | 扩展关卡 565 关 |
+
+本地快照分别存在 `tools/data/sokoban-levels.json` 与 `tools/data/sokoban-more.json`。
+
+原站 `more/page.js` 的装配规则（`tools/lib/level-set.js` 完全照做）：
+
+1. 两个文件合并；
+2. 按地图指纹（宽高 + 行内游程编码）去重，本批数据没有重复，合并后 **665 关**；
+3. 按面积升序排，面积相同再按目标点数量升序。
+
+**分页是窗口算出来的**，不是固定的：
+
+```js
+itemsPerRow  = Math.floor((width - 40) / 200);        // 桌面端按宽度
+rowsPerPage  = Math.max(2, Math.floor((innerHeight - 200) / 180));
+itemsPerPage = itemsPerRow * rowsPerPage;
+```
+
+在 7 列 × 4 行的窗口下就是每页 28 关，665 关正好 24 页 —— 导入脚本按 `PER_PAGE = 28` 切，
+第 N 辑 = 第 (N-1)×28+1 ~ N×28 关。换一个窗口尺寸，原站会重新分页，本项目的分辑不会跟着变。
 
 单元格编码换算（原站整数 → 本项目字符画）：
 
@@ -126,27 +151,34 @@ node tools/select-levels.js           # 只重挑 99 关
 | 6 | 玩家 | `@` |
 | 7 | 玩家在目标点 | `+` |
 
-导入流程（`tools/import-classic.js`）：
+### 步数是怎么来的（`par` / `parKind`）
 
-1. 读 `tools/data/sokoban-more.json`，按页切片（只裁掉四周纯空白的行列，不动任何关卡内容）；
-2. 查表转成字符画；
-3. 用 A*（状态 = 玩家位置 + 箱子集合，代价 = 移动步数）求精确 `par` 与 `pushes`，
-   胜利条件写成「每个目标点都被箱子压住」，因此也支持原站「箱子多于目标点」的关卡；
-4. 写回 `src/utils/level-data.js`（章节按页分：第一辑 / 第二辑 / 第三辑）。
+求解器在 `tools/lib/map-solver.js`，状态 = 玩家位置 + 箱子集合，代价 = 移动步数，
+启发式是「每个目标点到最近箱子的曼哈顿距离之和」（可采纳下界），所以 `weight = 1` 时结果最优。
 
-原站关卡没有名字，`level-data.js` 里的中文名是按地图形态起的，改名字直接改
-`tools/import-classic.js` 顶部的 `NAMES` 数组后重跑。
+| parKind | 含义 | 关卡数 |
+|---|---|---|
+| `exact` | 标准 A\* 求出，**保证是最优步数** | 176 |
+| `ref` | 标准 A\* 算不动，用加权 A\*（`weight = 4`）找到的一条可行解，**参考值，可能比最优长** | 14 |
+| `none` | 算不出来，`par = 0`，界面显示 `—`，不评级 | 475 |
 
-当前 30 关的规模：
+665 关里能算出步数的有 190 关，集中在前 7 辑：前 6 辑几乎全部算出，第 7 辑还有 6 关。
+从第 8 辑开始箱子数普遍在 10~300 个，每辑只剩零星几关（小面积或箱子少的）能在预算内求出——
+移动步数最优的状态空间根本穷举不完。这是「严格照搬原站关卡」的必然结果，不是求解器写错了：
+同规模的经典 Sokoban 谜题，业界也普遍只算「推箱次数最优」而不是「移动步数最优」。
 
-| 章节 | 关卡 | 箱子 | 最优步数 | 推箱次数 |
-|---|---|---|---|---|
-| 第一辑 | 01–10 | 2–4 | 23–83 | 6–23 |
-| 第二辑 | 11–20 | 2–4 | 26–178 | 8–52 |
-| 第三辑 | 21–30 | 2–4 | 37–125 | 8–40 |
+所以产品上做了区分：`exact` 显示「最优 N 步」并按步数评 S/A/B；`ref` 显示「参考 N 步」；
+`none` 只显示「N 箱」，通关弹窗评级显示 `—`。玩家仍然能正常通关、记录最佳步数。
 
-> 原站顺序不是严格按难度排的，所以相邻关的步数会有起伏；这是「严格照原站」的必然结果，
-> 想要平滑难度曲线可以自行调换关卡顺序（改 `NAMES` 与切片范围即可，`par` 会重新算）。
+导入流程：
+
+1. `node tools/full-scan.js --workers=16` 多线程求解（16 核机器约 12 分钟），结果写 `tools/data/solve-report.json`；
+   想给算不出的关卡加时，用 `--resume --max-boxes=8 --exact=30000`（只重跑箱数 ≤ 8 的失败关），
+   或 `--only=319,400` 精确点名补跑某几关；
+2. `node tools/import-classic.js` 读报告 + 原始数据，转字符画、按 28 关一辑切分，写回 `src/utils/level-data.js`；
+3. `node tools/verify-play.mjs all` 用**真实游戏引擎**回放每条解法，确认能通关且步数等于 `par`。
+
+原站关卡没有名字，本项目用地图尺寸当关卡名（如 `9×7`），配合卡片上的编号与箱数足够区分。
 
 ## 视觉风格（经典 Sokoban 复古风）
 
