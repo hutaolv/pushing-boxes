@@ -4,7 +4,7 @@
             <view class="head-title">选择关卡</view>
             <!-- 文案跟着 app-config 里的 strictUnlock 走：正式玩法提示要按顺序解锁，测试模式提示全开放 -->
             <view class="head-desc">已通关 {{ cleared }} / {{ total }}，共 {{ sections.length }} 章，{{ strictUnlock ? '灰色关卡需要先过前一关' : '测试模式下全部关卡可直接进入' }}</view>
-            <view v-if="!strictUnlock" class="test-tag mono">TEST MODE · 关卡顺序校验已关闭</view>
+            <view v-if="!strictUnlock" class="test-tag">测试模式 · 关卡顺序校验已关闭</view>
         </view>
 
         <!-- 按章节分组渲染：每组顶部有编号 / 章节名 / 通过数 + 进度条 -->
@@ -13,7 +13,9 @@
             <view class="chapter-head" @tap="toggleChapter(sec)">
                 <view class="chapter-left">
                     <text class="chapter-arrow mono">{{ sec.open ? '▾' : '▸' }}</text>
-                    <text class="chapter-no mono">CH.{{ padChapter(sec.id) }}</text>
+                    <!-- 原来是 CH.01：章节名已经写着「第 1 辑」，直接译成中文会重复一遍，
+                         这里改成该辑的关卡号区间，既去掉英文也不重复 -->
+                    <text class="chapter-no mono">{{ pad(sec.from) }}–{{ pad(sec.to) }}</text>
                     <text class="chapter-name">{{ sec.name }}</text>
                 </view>
                 <text class="chapter-count mono">{{ sec.cleared }}/{{ sec.total }}</text>
@@ -33,7 +35,7 @@
                 >
                     <view class="tile-top">
                         <text class="tile-no mono">{{ pad(item.id) }}</text>
-                        <text v-if="item.perfect" class="tile-star mono">PAR</text>
+                        <text v-if="item.perfect" class="tile-star">最优</text>
                     </view>
                     <view class="tile-name">{{ item.name }}</view>
                     <view class="tile-meta mono">{{ item.metaText }}</view>
@@ -68,14 +70,10 @@ export default {
     },
 
     methods: {
-        /** 关卡号补零成三位（001 / 042 / 190）：生产 190 关、测试 665 关都够用，两位会把 100 显示成 00 */
+        /**
+         * 关卡号补零成三位（001 / 042 / 190）：生产 190 关、测试 665 关都够用，两位会把 100 显示成 00 */
         pad(id) {
             return String(id).padStart(3, '0');
-        },
-
-        /** 章节号仍是两位：测试版最多 24 辑，两位够用 */
-        padChapter(id) {
-            return ('0' + id).slice(-2);
         },
 
         /** 展开 / 收起某一辑，只改这一项，不重建整个列表 */
@@ -103,7 +101,7 @@ export default {
                     if (record) {
                         cleared += 1;
                     }
-                    let metaText = 'LOCKED';
+                    let metaText = '未解锁';
                     if (record) {
                         metaText = record.perfect
                             ? '最优 ' + record.bestSteps + ' 步'
@@ -193,7 +191,7 @@ export default {
     margin-top: 14rpx;
     padding: 4rpx 12rpx;
     border-radius: 6rpx;
-    font-size: 18rpx;
+    font-size: 20rpx;
     letter-spacing: 1rpx;
     color: #201a10;
     background-color: #e0b062;
@@ -224,9 +222,10 @@ export default {
     color: #7b828a;
 }
 
+/* 关卡号区间（001–028）：纯数字，用等宽字体对齐，比原来的 CH.01 多两位但不挤 */
 .chapter-no {
-    font-size: 18rpx;
-    letter-spacing: 2rpx;
+    font-size: 20rpx;
+    letter-spacing: 0;
     color: #6f9f78;
 }
 
@@ -303,13 +302,14 @@ export default {
     color: #e0b062;
 }
 
+/* 完美通关角标：原来是 PAR，换成「最优」两个字后宽度翻倍，内边距收紧一点 */
 .tile-star {
-    font-size: 17rpx;
-    letter-spacing: 1rpx;
+    font-size: 19rpx;
+    letter-spacing: 0;
     color: #201a10;
     background-color: #e0b062;
     border-radius: 4rpx;
-    padding: 2rpx 10rpx;
+    padding: 2rpx 8rpx;
 }
 
 .tile-name {

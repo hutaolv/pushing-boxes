@@ -3,27 +3,27 @@
         <!-- HUD：关卡信息 + 四个计数（步数 / 推箱 / 最佳 / 撤销） -->
         <view class="hud">
             <view class="hud-head">
-                <text class="hud-key mono">LEVEL</text>
+                <text class="hud-key">关卡</text>
                 <text class="hud-level mono">#{{ levelPad }}</text>
                 <text class="hud-name">{{ levelName }}</text>
-                <text class="hud-chapter mono">{{ chapterName }}</text>
+                <text class="hud-chapter">{{ chapterName }}</text>
             </view>
             <view class="hud-grid">
                 <view class="hud-item">
                     <text class="hud-val mono">{{ steps }}</text>
-                    <text class="hud-key mono">MOVES</text>
+                    <text class="hud-key">步数</text>
                 </view>
                 <view class="hud-item">
                     <text class="hud-val mono">{{ pushes }}</text>
-                    <text class="hud-key mono">PUSHES</text>
+                    <text class="hud-key">推箱</text>
                 </view>
                 <view class="hud-item">
                     <text class="hud-val hud-best mono">{{ bestText }}</text>
-                    <text class="hud-key mono">BEST</text>
+                    <text class="hud-key">最佳</text>
                 </view>
                 <view class="hud-item">
                     <text class="hud-val mono">{{ undoCount }}</text>
-                    <text class="hud-key mono">UNDO</text>
+                    <text class="hud-key">撤销</text>
                 </view>
             </view>
         </view>
@@ -119,27 +119,28 @@
             <view class="win-card">
                 <!-- 评级：S = 达到最优步数，A = ≤125%，其余 B -->
                 <view :class="['grade', gradeClass]">{{ grade }}</view>
-                <view class="win-title mono">LEVEL {{ levelPad }} CLEARED</view>
+                <view class="win-title">第 {{ levelPad }} 关 · 通关</view>
                 <view class="win-comment">{{ winComment }}</view>
 
                 <view class="win-stats">
                     <view class="win-stat">
                         <text class="win-num mono">{{ steps }}</text>
-                        <text class="win-label mono">MOVES</text>
+                        <text class="win-label">步数</text>
                     </view>
                     <view class="win-stat">
+                        <!-- 这里显示的是关卡目标步数（par），不是个人最佳，所以标「目标」 -->
                         <text class="win-num mono">{{ parText }}</text>
-                        <text class="win-label mono">BEST</text>
+                        <text class="win-label">目标</text>
                     </view>
                     <view class="win-stat">
                         <text class="win-num mono">{{ undoCount }}</text>
-                        <text class="win-label mono">UNDO</text>
+                        <text class="win-label">撤销</text>
                     </view>
                 </view>
 
                 <!-- 只有本次通关新解锁的称号才会出现在这里 -->
                 <view v-if="newHonors.length" class="new-honor">
-                    <view class="new-honor-title mono">NEW TITLE</view>
+                    <view class="new-honor-title">解锁新称号</view>
                     <view class="new-honor-item" v-for="honor in newHonors" :key="honor.key">
                         <view class="new-honor-emblem">{{ honor.emblem }}</view>
                         <view class="new-honor-main">
@@ -902,10 +903,12 @@ export default {
     border-bottom: 2rpx dashed #3a3f45;
 }
 
+/* HUD 标签改成中文后，字号从 20rpx 提到 22rpx、字距从 2rpx 收到 1rpx：
+   汉字笔画密度远高于大写拉丁字母，原来的尺寸在横屏和窄屏上会糊成一团 */
 .hud-key {
-    font-size: 20rpx;
+    font-size: 22rpx;
     color: #6f9f78;
-    letter-spacing: 2rpx;
+    letter-spacing: 1rpx;
 }
 
 .hud-level {
@@ -918,8 +921,8 @@ export default {
 .hud-chapter {
     margin-left: auto;
     padding-left: 12rpx;
-    font-size: 19rpx;
-    letter-spacing: 2rpx;
+    font-size: 21rpx;
+    letter-spacing: 1rpx;
     color: #6f9f78;
     flex-shrink: 0;
 }
@@ -957,9 +960,11 @@ export default {
     color: #f2f0ea;
 }
 
+/* 网格里的四个标签：原来 17rpx 是给 MOVES/PUSHES 这类大写字母留的细窄感，
+   换成「步数 / 推箱 / 最佳 / 撤销」后 17rpx 只有 8px 出头，汉字会糊，提到 21rpx */
 .hud-item .hud-key {
     margin-top: 6rpx;
-    font-size: 17rpx;
+    font-size: 21rpx;
     letter-spacing: 1rpx;
 }
 
@@ -1359,10 +1364,11 @@ export default {
     background-color: #9aa2ab;
 }
 
+/* 通关标题从「LEVEL 001 CLEARED」改成中文，字距 4rpx 对汉字太散，收到 2rpx */
 .win-title {
     margin-top: 22rpx;
-    font-size: 26rpx;
-    letter-spacing: 4rpx;
+    font-size: 28rpx;
+    letter-spacing: 2rpx;
     color: #e0b062;
 }
 
@@ -1397,9 +1403,9 @@ export default {
 
 .win-label {
     margin-top: 6rpx;
-    font-size: 18rpx;
+    font-size: 22rpx;
     color: #6f9f78;
-    letter-spacing: 2rpx;
+    letter-spacing: 1rpx;
 }
 
 .new-honor {
@@ -1412,9 +1418,9 @@ export default {
 }
 
 .new-honor-title {
-    font-size: 18rpx;
+    font-size: 21rpx;
     color: #c79a52;
-    letter-spacing: 3rpx;
+    letter-spacing: 1rpx;
     margin-bottom: 14rpx;
 }
 

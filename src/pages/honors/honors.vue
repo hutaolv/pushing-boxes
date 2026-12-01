@@ -14,7 +14,7 @@
             <view class="honor-main">
                 <view class="honor-top">
                     <text class="honor-name">{{ item.name }}</text>
-                    <text class="honor-state mono">{{ item.unlocked ? 'GET' : item.progressText }}</text>
+                    <text class="honor-state">{{ item.unlocked ? '已获得' : item.progressText }}</text>
                 </view>
                 <view class="honor-desc">{{ item.desc }}</view>
                 <view class="honor-track">
@@ -180,7 +180,7 @@ export default {
 }
 
 .honor-state {
-    font-size: 19rpx;
+    font-size: 21rpx;
     color: #c79a52;
     letter-spacing: 1rpx;
 }

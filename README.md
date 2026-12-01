@@ -278,7 +278,7 @@ node tools/import-classic.js --profile=test
 ## 视觉风格（经典 Sokoban 复古风）
 
 风格：深色底板 + 红砖墙 + 青灰石板地
-+ 木质橙边箱子 + 白圈目标点 + 等宽字 HUD + 灰色方块按键。
++ 木质橙边箱子 + 白圈目标点 + 中文标签配等宽数字的 HUD + 灰色方块按键。
 
 - 砖墙纹理由仓库内 `tools/gen-brick.cjs` 生成（64×64 PNG，两行错缝砖），base64 内联进
   `App.vue` 的 `.tile-wall`，每格平铺一次，所以整面墙的砖缝天然连续，不依赖任何图片资源。

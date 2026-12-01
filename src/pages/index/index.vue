@@ -2,7 +2,7 @@
     <view class="page">
         <!-- 首屏标题区：砖墙压条是全局贴图 .tile-wall 复用的 -->
         <view class="hero">
-            <view class="kicker mono">SOKOBAN · 只能推，不能拉</view>
+            <view class="kicker">经典解谜 · 只能推，不能拉</view>
             <view class="title">推箱子</view>
             <view class="brick-line tile-wall"></view>
             <view class="subtitle">把所有木箱推到目标点上，一步也别浪费。</view>
@@ -37,14 +37,14 @@
         <!-- 进度卡：通关数 + 主按钮。按钮文案由 JS 算好（从第 1 关 / 继续第 N 关 / 重温最后一关） -->
         <view class="progress-card panel">
             <view class="progress-head">
-                <text class="progress-label mono">CLEARED</text>
+                <text class="progress-label">已通关</text>
                 <text class="progress-value mono">{{ cleared }} <text class="progress-total">/ {{ total }}</text></text>
             </view>
             <view class="progress-track">
                 <view class="progress-fill" :style="'width:' + percent + '%'"></view>
             </view>
             <view class="btn btn-primary" @tap="handleContinue">{{ continueLabel }}</view>
-            <view v-if="allCleared" class="all-clear mono">ALL LEVELS CLEARED · 去称号墙看看</view>
+            <view v-if="allCleared" class="all-clear">全部通关 · 去称号墙看看</view>
         </view>
 
         <!-- 两个入口：关卡选择 / 称号墙 -->
@@ -206,9 +206,11 @@ export default {
     padding: 20rpx 6rpx 30rpx;
 }
 
+/* 中文小标题：原来是 SOKOBAN 这种全大写英文，字距 4rpx 是给拉丁字母用的，
+   汉字按这个间距会散架，收到 2rpx 并把字号提到 22rpx */
 .kicker {
-    font-size: 20rpx;
-    letter-spacing: 4rpx;
+    font-size: 22rpx;
+    letter-spacing: 2rpx;
     color: #6f9f78;
 }
 
@@ -289,8 +291,8 @@ export default {
 }
 
 .progress-label {
-    font-size: 20rpx;
-    letter-spacing: 3rpx;
+    font-size: 22rpx;
+    letter-spacing: 1rpx;
     color: #6f9f78;
 }
 
@@ -323,7 +325,7 @@ export default {
 
 .all-clear {
     margin-top: 18rpx;
-    font-size: 20rpx;
+    font-size: 22rpx;
     color: #a98544;
     text-align: center;
     letter-spacing: 1rpx;
