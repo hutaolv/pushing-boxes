@@ -22,3 +22,6 @@ appid.local.txt
 # 关卡生成中间产物（由 tools/gen-99.js 生成）
 tools/pool.json
 tools/.verify-*.mjs
+
+# 贴图处理的中间产物（原始抠图、尺寸预览），成品是 src/static/player.png
+.tmp-player/

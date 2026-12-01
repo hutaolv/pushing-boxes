@@ -285,4 +285,11 @@ node tools/import-classic.js --profile=test
   想换砖色：改脚本里的 RGB 再 `node tools/gen-brick.cjs`，把 `tools/brick-tile.txt` 的
   base64 回填到 `.tile-wall` 即可。
 - 石板地、木箱、目标圈都是纯 CSS（渐变 + 内阴影），跟着格子上限自动缩放，任意分辨率都清晰。
-- 搬运工是 CSS 拼的小人（绿帽 / 肤色脸 / 红衣 / 白围裙 / 青鞋），不用切图也能换配色。
+- 小人是一张透明底贴图 `src/static/player.png`（160×160，23KB），由
+  `tools/prepare-player-sprite.cjs` 从角色原图生成。处理顺序：**先按「四边连通白」
+  flood fill 抠白底**（图生图服务即使传了 `background=transparent` 也常常返回白底不透明图，
+  不处理贴到棋盘上就是个白方块；只删与边缘连通的白，衣服和帽子高光被描边隔开不会被误删），
+  再裁到 alpha 包围盒、边缘腐蚀 1px 去毛边，最后等比缩放进正方形画布并底部对齐。
+- 角色是**全身 Q 版**（头身比约 1:1.6，脚贴格子下沿）。换图只需重跑一次脚本，不用碰样式：
+  `node tools/prepare-player-sprite.cjs <原图.png> [--size=160] [--fade=0] [--white=232]`。
+  `--fade` 是底部 alpha 渐隐比例，全身像用 `0`，半身像用 `0.12` 把硬切边淡出去。

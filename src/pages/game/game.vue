@@ -58,23 +58,13 @@
                     </view>
                 </view>
 
-                <!-- 玩家小人：十几层纯 CSS 拼出来的搬运工，改动时注意各部件的百分比定位 -->
+                <!-- 玩家小人：贴图来自 static/player.png，由 tools/prepare-player-sprite.cjs 生成
+                     （白底抠除 → 裁到角色边界 → 去毛边 → 等比缩放，脚贴图片底边）。
+                     全身 Q 版，头身比约 1:1.6：大格子能看出帽子和胡子，
+                     8px 极限格子退化成蓝白 + 深色的色块，仍然认得出是人。
+                     换图只需重跑那个脚本，不用碰样式 -->
                 <view class="player" :style="playerStyle">
-                    <view class="walker">
-                        <view class="w-shadow"></view>
-                        <view class="w-cap"></view>
-                        <view class="w-face">
-                            <view class="w-eye w-eye-l"></view>
-                            <view class="w-eye w-eye-r"></view>
-                        </view>
-                        <view class="w-brim"></view>
-                        <view class="w-body"></view>
-                        <view class="w-hand w-hand-l"></view>
-                        <view class="w-hand w-hand-r"></view>
-                        <view class="w-apron"></view>
-                        <view class="w-foot w-foot-l"></view>
-                        <view class="w-foot w-foot-r"></view>
-                    </view>
+                    <image class="w-sprite" src="/static/player.png" mode="aspectFit"></image>
                 </view>
             </view>
         </view>
@@ -1071,126 +1061,15 @@ export default {
     z-index: 3;
 }
 
-.walker {
+/* 小人贴图：撑满格子（.player 的宽高由 playerStyle 按 cell 设置）。
+   原图是正方形画布、角色居中竖排，aspectFit 既不会变形也不会被裁掉。
+   角色脚部已经贴住图片底边，格子底部就是站立位置，不需要再补投影 */
+.w-sprite {
     position: absolute;
     left: 0;
     top: 0;
-    right: 0;
-    bottom: 0;
-}
-
-.w-shadow {
-    position: absolute;
-    left: 16%;
-    right: 16%;
-    bottom: 4%;
-    height: 12%;
-    border-radius: 50%;
-    background-color: rgba(0, 0, 0, 0.4);
-}
-
-.w-cap {
-    position: absolute;
-    left: 21%;
-    top: 6%;
-    width: 58%;
-    height: 19%;
-    border-radius: 46% 46% 16% 16%;
-    background-image: linear-gradient(#4cb457, #2f8a3d);
-    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18);
-}
-
-.w-face {
-    position: absolute;
-    left: 25%;
-    top: 22%;
-    width: 50%;
-    height: 26%;
-    border-radius: 34%;
-    background-image: linear-gradient(#f7d3ab, #e9b98c);
-}
-
-.w-eye {
-    position: absolute;
-    top: 38%;
-    width: 13%;
-    height: 30%;
-    border-radius: 40%;
-    background-color: #23282c;
-}
-
-.w-eye-l {
-    left: 22%;
-}
-
-.w-eye-r {
-    right: 22%;
-}
-
-.w-brim {
-    position: absolute;
-    left: 17%;
-    top: 21%;
-    width: 66%;
-    height: 7%;
-    border-radius: 4px;
-    background-image: linear-gradient(#3a9445, #2c7c37);
-    box-shadow: 0 2px 2px rgba(0, 0, 0, 0.18);
-}
-
-.w-body {
-    position: absolute;
-    left: 21%;
-    top: 46%;
-    width: 58%;
-    height: 30%;
-    border-radius: 30% 30% 22% 22%;
-    background-image: linear-gradient(#e05a45, #b43a2c);
-    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16);
-}
-
-.w-hand {
-    position: absolute;
-    top: 57%;
-    width: 14%;
-    height: 14%;
-    border-radius: 50%;
-    background-image: linear-gradient(#f7d3ab, #e5b184);
-}
-
-.w-hand-l {
-    left: 10%;
-}
-
-.w-hand-r {
-    right: 10%;
-}
-
-.w-apron {
-    position: absolute;
-    left: 34%;
-    top: 54%;
-    width: 32%;
-    height: 22%;
-    border-radius: 12% 12% 20% 20%;
-    background-color: #f4ecdd;
-}
-
-.w-foot {
-    position: absolute;
-    bottom: 6%;
-    width: 26%;
-    height: 14%;
-    border-radius: 46% 46% 30% 30%;
-    background-image: linear-gradient(#49c0cb, #2b8d98);
-}
-
-.w-foot-l {
-    left: 17%;
-}
-
-.w-foot-r {
-    right: 17%;
+    width: 100%;
+    height: 100%;
 }
 
 /* ---------- 提示 ---------- */
