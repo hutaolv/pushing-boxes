@@ -4,10 +4,16 @@
     "private": true,
     "description": "推箱子 · 微信小程序（uni-app + Vue3）",
     "scripts": {
-        "dev:mp-weixin": "uni -p mp-weixin",
-        "build:mp-weixin": "uni build -p mp-weixin",
-        "dev:h5": "uni",
-        "build:h5": "uni build"
+        "dev:mp-weixin": "node tools/uni-profile.js prod dev",
+        "dev:mp-weixin:test": "node tools/uni-profile.js test dev",
+        "dev:mp-weixin:open": "node tools/uni-profile.js prod dev --open",
+        "build:mp-weixin": "node tools/uni-profile.js prod build",
+        "build:mp-weixin:test": "node tools/uni-profile.js test build",
+        "build:mp-weixin:open": "node tools/uni-profile.js prod build --open",
+        "dev:h5": "node tools/uni-profile.js prod dev h5",
+        "dev:h5:test": "node tools/uni-profile.js test dev h5",
+        "build:h5": "node tools/uni-profile.js prod build h5",
+        "build:h5:test": "node tools/uni-profile.js test build h5"
     },
     "dependencies": {
         "@dcloudio/uni-app": "3.0.0-5030420261029002",

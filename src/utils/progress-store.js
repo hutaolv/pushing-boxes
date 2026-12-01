@@ -8,9 +8,14 @@
  * 读回来一律走 normalize() 重新校验，防止旧版本存档 / 手改缓存把脏数据带进游戏。
  */
 
-// 存档 key 带版本号：关卡集整体换过（99 关自研 → 30 关 → 全量 665 关）就必须升版，
-// 否则旧存档里的通关记录会张冠李戴到新关卡的同一序号上，解锁进度也会错乱。
-const STORAGE_KEY = 'sokoban:progress:v3';
+import { PROFILE } from '@level-data';
+
+// 存档 key 带版本号和 profile：
+//   v4  —— 关卡集从「99 关自研」换成经典关卡集，编号语义全变，旧档必须作废
+//   prod/test —— 生产版 190 关是重编号的，测试版 665 关按原始顺序编号，
+//                同一个数字在两套环境里指向完全不同的关卡，共用 key 必然串档
+//                （比如测试版第 150 关的通关记录会被当成生产版第 150 关的成绩）
+const STORAGE_KEY = 'sokoban:progress:v4:' + PROFILE;
 
 function createEmpty() {
     return {

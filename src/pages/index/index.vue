@@ -78,7 +78,7 @@
 </template>
 
 <script>
-import { LEVEL_COUNT } from '@/utils/level-data';
+import { LEVEL_COUNT } from '@level-data';
 import { loadProgress, getLevelRecord } from '@/utils/progress-store';
 import { summarize, evaluate } from '@/utils/honors';
 // 首页的「继续」按钮在测试模式下不按解锁进度走，需要知道当前是不是测试模式

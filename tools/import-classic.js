@@ -15,10 +15,16 @@
  *   ref   —— 加权 A* 找到的一条可行解，不是最优（parKind = 'ref'）
  *   fail  —— 算不出来（par = 0，parKind = 'none'，页面显示「—」，不参与评级）
  *
+ * 两个 profile，产出两份文件（页面通过 vite alias '@level-data' 选取其中一份）：
+ *   --profile=prod  生产版：只保留 par > 0 的关卡（190 关），按保留顺序重新编号 1..N，
+ *                   每 28 关一辑共 7 辑。原关卡号记在 sourceId 里，方便和报告/原始数据对照。
+ *   --profile=test  测试版：全量 665 关，编号与原始顺序一致，24 辑。
+ *
  * 用法：
- *   node tools/full-scan.js            # 先求解（可加 --resume 续跑）
- *   node tools/import-classic.js       # 再写 level-data.js
- *   node tools/import-classic.js --dry # 只看统计
+ *   node tools/full-scan.js                          # 先求解（可加 --resume 续跑）
+ *   node tools/import-classic.js --profile=prod      # 写 level-data.prod.js
+ *   node tools/import-classic.js --profile=test      # 写 level-data.test.js
+ *   node tools/import-classic.js --profile=prod --dry # 只看统计
  */
 const fs = require('fs');
 const path = require('path');
@@ -27,13 +33,27 @@ const { toCharMap, countOf } = require('./lib/map-solver');
 
 const HERE = __dirname;
 const SCAN_FILE = path.join(HERE, 'data', 'solve-report.json');
-const OUT_FILE = path.join(HERE, '..', 'src', 'utils', 'level-data.js');
 
 // 与 7 列 × 4 行窗口下的每页关数一致（665 关 → 24 页）
 const PER_PAGE = 28;
 
 const args = process.argv.slice(2);
 const DRY = args.includes('--dry');
+const argValue = (name) => {
+    const hit = args.find((a) => a.startsWith('--' + name + '='));
+    return hit ? hit.slice(name.length + 3) : null;
+};
+
+// 默认 test：不加参数时产出全量，和这个脚本改造前的行为一致
+const PROFILE = (argValue('profile') || 'test').toLowerCase();
+if (PROFILE !== 'prod' && PROFILE !== 'test') {
+    console.error('--profile 只接受 prod 或 test，收到：' + PROFILE);
+    process.exit(1);
+}
+
+const OUT_FILE = argValue('out')
+    ? path.resolve(argValue('out'))
+    : path.join(HERE, '..', 'src', 'utils', 'level-data.' + PROFILE + '.js');
 
 if (!fs.existsSync(SCAN_FILE)) {
     console.error('缺少 tools/data/solve-report.json，请先运行：node tools/full-scan.js');
@@ -45,7 +65,11 @@ const scanByN = new Map(scan.results.filter(Boolean).map((r) => [r.n, r]));
 const { list, dup, mainCount, moreCount } = loadLevelSet();
 console.log(`原始数据：主关卡 ${mainCount} + 扩展 ${moreCount}，去重掉 ${dup}，实得 ${list.length} 关`);
 
-const levels = list.map((matrix, i) => {
+/**
+ * 全部关卡，id 为原始顺序（1..665），sourceId 同 id。
+ * 先建全量再按 profile 裁剪：par 是按原始序号从报告里取的，顺序不能乱。
+ */
+const allLevels = list.map((matrix, i) => {
     const id = i + 1;
     const lines = toCharMap(matrix);
     const w = lines[0].length;
@@ -65,8 +89,20 @@ const levels = list.map((matrix, i) => {
         boxes,
         goals,
         map: lines,
+        // 原始关卡号：prod 重编号后靠它回溯到报告里的解法与原始数据
+        sourceId: id,
     };
 });
+
+// prod 只留能算出步数的关卡（exact + ref）；test 全量
+const kept = PROFILE === 'prod' ? allLevels.filter((lv) => lv.parKind !== 'none') : allLevels;
+
+// 重编号：prod 从 1 连续排到 190，章节跟着重算，避免出现「第 12 关跳到第 15 关」
+const levels = kept.map((lv, i) => ({
+    ...lv,
+    id: i + 1,
+    chapter: Math.floor(i / PER_PAGE) + 1,
+}));
 
 const chapterCount = Math.ceil(levels.length / PER_PAGE);
 const stat = {
@@ -75,7 +111,8 @@ const stat = {
     none: levels.filter((l) => l.parKind === 'none').length,
 };
 console.log(
-    `共 ${levels.length} 关 / ${chapterCount} 页：精确最优 ${stat.exact}，参考解 ${stat.ref}，未算出 ${stat.none}`
+    `[${PROFILE}] 共 ${levels.length} 关 / ${chapterCount} 辑：` +
+        `精确最优 ${stat.exact}，参考解 ${stat.ref}，未算出 ${stat.none}`
 );
 
 const CHAPTERS = Array.from({ length: chapterCount }, (_, i) => ({
@@ -86,18 +123,26 @@ const CHAPTERS = Array.from({ length: chapterCount }, (_, i) => ({
 }));
 
 if (DRY) {
-    console.log('dry run，未写入文件');
+    console.log('dry run，未写入文件（目标路径：' + OUT_FILE + '）');
 } else {
     writeFile(levels, CHAPTERS);
 }
 
 function writeFile(list_, chapters) {
+    // 两份文件的头注释只有「规模」和「定位」不同，其余说明一致
+    const intro =
+        PROFILE === 'prod'
+            ? ` * 生产版关卡数据：只保留能算出步数的 ${list_.length} 关（exact + ref），
+ * 按保留顺序重新编号 1..${list_.length}，每 ${PER_PAGE} 关一辑共 ${chapters.length} 辑。
+ * 原关卡号记在每关的 sourceId 上，需要和原始数据/求解报告对照时用它。
+ * 算不出最优的关卡不进生产包：没有可比步数，评级和称号都无从判断。`
+            : ` * 测试版关卡数据：全量 ${list_.length} 关，编号与原始顺序一致，
+ * 每 ${PER_PAGE} 关一辑共 ${chapters.length} 辑。生产版会裁掉其中 parKind 为 none 的关卡。`;
+
     const head = `/**
- * 关卡数据：顺序与分页按每页 28 关切分，共 24 辑。
+ * 关卡数据（由 tools/import-classic.js 生成，不要手改）
  *
- * 规模：665 关（主关卡 100 + 扩展 565，按地图指纹去重后合并），
- *       按面积升序、同面积按目标点数升序排列。
- *       本文件由 tools/import-classic.js 生成，不要手改。
+${intro}
  *
  * map 字符含义：
  *   ~  地图外（不可通行、不绘制）   #  墙壁        (空格) 地板
@@ -109,7 +154,10 @@ function writeFile(list_, chapters) {
  *   'ref'   —— 加权 A* 找到的一条可行解，只是参考值，可能比真正最优长
  *   'none'  —— 关卡太大（后半段动辄几十上百个箱子），算不出来，par 记 0，
  *              页面显示「—」、不参与评级；玩家照样能通关，只是没有最优成绩可比
+ *              （生产版不包含这类关卡）
  * pushes 最优/参考解里的推箱次数，'none' 时为 0
+ *
+ * PROFILE 给进度存储用：两套关卡集编号语义不同，存档必须分开，否则会串档。
  */
 `;
     const chapterLines = chapters
@@ -120,6 +168,7 @@ function writeFile(list_, chapters) {
             const mapLines = lv.map.map((l) => `            '${l}'`).join(',\n');
             return `    {
         id: ${lv.id},
+        sourceId: ${lv.sourceId},
         name: '${lv.name}',
         chapter: ${lv.chapter},
         par: ${lv.par},
@@ -134,7 +183,10 @@ ${mapLines},
         })
         .join('\n');
 
-    const text = `${head}const CHAPTERS = [
+    const text = `${head}// 当前这份数据属于哪个环境：'prod' | 'test'
+const PROFILE = '${PROFILE}';
+
+const CHAPTERS = [
 ${chapterLines},
 ];
 
@@ -172,8 +224,21 @@ function getChapter(chapterId) {
     return CHAPTERS[0];
 }
 
-export { CHAPTERS, LEVELS, LEVEL_COUNT, getLevel, getChapter };
+/** 按原始关卡号反查（校验脚本要用它把 prod 的新编号映射回求解报告） */
+function getLevelBySourceId(sourceId) {
+    const index = Number(sourceId);
+    for (let i = 0; i < LEVELS.length; i += 1) {
+        if (LEVELS[i].sourceId === index) {
+            return LEVELS[i];
+        }
+    }
+    return null;
+}
+
+export { PROFILE, CHAPTERS, LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };
 `;
     fs.writeFileSync(OUT_FILE, text, 'utf8');
-    console.log('已写入 ' + OUT_FILE + '（' + list_.length + ' 关 / ' + chapters.length + ' 辑）');
+    console.log(
+        '已写入 ' + OUT_FILE + '（' + list_.length + ' 关 / ' + chapters.length + ' 辑）'
+    );
 }

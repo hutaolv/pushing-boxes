@@ -1,9 +1,8 @@
 /**
- * 关卡数据：顺序与分页按每页 28 关切分，共 24 辑。
+ * 关卡数据（由 tools/import-classic.js 生成，不要手改）
  *
- * 规模：665 关（主关卡 100 + 扩展 565，按地图指纹去重后合并），
- *       按面积升序、同面积按目标点数升序排列。
- *       本文件由 tools/import-classic.js 生成，不要手改。
+ * 测试版关卡数据：全量 665 关，编号与原始顺序一致，
+ * 每 28 关一辑共 24 辑。生产版会裁掉其中 parKind 为 none 的关卡。
  *
  * map 字符含义：
  *   ~  地图外（不可通行、不绘制）   #  墙壁        (空格) 地板
@@ -15,8 +14,14 @@
  *   'ref'   —— 加权 A* 找到的一条可行解，只是参考值，可能比真正最优长
  *   'none'  —— 关卡太大（后半段动辄几十上百个箱子），算不出来，par 记 0，
  *              页面显示「—」、不参与评级；玩家照样能通关，只是没有最优成绩可比
+ *              （生产版不包含这类关卡）
  * pushes 最优/参考解里的推箱次数，'none' 时为 0
+ *
+ * PROFILE 给进度存储用：两套关卡集编号语义不同，存档必须分开，否则会串档。
  */
+// 当前这份数据属于哪个环境：'prod' | 'test'
+const PROFILE = 'test';
+
 const CHAPTERS = [
     { id: 1, name: '第 1 辑', from: 1, to: 28 },
     { id: 2, name: '第 2 辑', from: 29, to: 56 },
@@ -48,6 +53,7 @@ const CHAPTERS = [
 const LEVELS = [
     {
         id: 1,
+        sourceId: 1,
         name: '6×7',
         chapter: 1,
         par: 16,
@@ -67,6 +73,7 @@ const LEVELS = [
     },
     {
         id: 2,
+        sourceId: 2,
         name: '6×7',
         chapter: 1,
         par: 33,
@@ -86,6 +93,7 @@ const LEVELS = [
     },
     {
         id: 3,
+        sourceId: 3,
         name: '7×6',
         chapter: 1,
         par: 51,
@@ -104,6 +112,7 @@ const LEVELS = [
     },
     {
         id: 4,
+        sourceId: 4,
         name: '7×6',
         chapter: 1,
         par: 23,
@@ -122,6 +131,7 @@ const LEVELS = [
     },
     {
         id: 5,
+        sourceId: 5,
         name: '6×7',
         chapter: 1,
         par: 30,
@@ -141,6 +151,7 @@ const LEVELS = [
     },
     {
         id: 6,
+        sourceId: 6,
         name: '7×6',
         chapter: 1,
         par: 17,
@@ -159,6 +170,7 @@ const LEVELS = [
     },
     {
         id: 7,
+        sourceId: 7,
         name: '6×7',
         chapter: 1,
         par: 25,
@@ -178,6 +190,7 @@ const LEVELS = [
     },
     {
         id: 8,
+        sourceId: 8,
         name: '6×7',
         chapter: 1,
         par: 21,
@@ -197,6 +210,7 @@ const LEVELS = [
     },
     {
         id: 9,
+        sourceId: 9,
         name: '7×6',
         chapter: 1,
         par: 20,
@@ -215,6 +229,7 @@ const LEVELS = [
     },
     {
         id: 10,
+        sourceId: 10,
         name: '6×7',
         chapter: 1,
         par: 45,
@@ -234,6 +249,7 @@ const LEVELS = [
     },
     {
         id: 11,
+        sourceId: 11,
         name: '8×6',
         chapter: 1,
         par: 23,
@@ -252,6 +268,7 @@ const LEVELS = [
     },
     {
         id: 12,
+        sourceId: 12,
         name: '6×8',
         chapter: 1,
         par: 26,
@@ -272,6 +289,7 @@ const LEVELS = [
     },
     {
         id: 13,
+        sourceId: 13,
         name: '6×8',
         chapter: 1,
         par: 41,
@@ -292,6 +310,7 @@ const LEVELS = [
     },
     {
         id: 14,
+        sourceId: 14,
         name: '8×6',
         chapter: 1,
         par: 50,
@@ -310,6 +329,7 @@ const LEVELS = [
     },
     {
         id: 15,
+        sourceId: 15,
         name: '7×7',
         chapter: 1,
         par: 56,
@@ -329,6 +349,7 @@ const LEVELS = [
     },
     {
         id: 16,
+        sourceId: 16,
         name: '7×7',
         chapter: 1,
         par: 35,
@@ -348,6 +369,7 @@ const LEVELS = [
     },
     {
         id: 17,
+        sourceId: 17,
         name: '7×7',
         chapter: 1,
         par: 35,
@@ -367,6 +389,7 @@ const LEVELS = [
     },
     {
         id: 18,
+        sourceId: 18,
         name: '7×7',
         chapter: 1,
         par: 50,
@@ -386,6 +409,7 @@ const LEVELS = [
     },
     {
         id: 19,
+        sourceId: 19,
         name: '7×7',
         chapter: 1,
         par: 33,
@@ -405,6 +429,7 @@ const LEVELS = [
     },
     {
         id: 20,
+        sourceId: 20,
         name: '7×7',
         chapter: 1,
         par: 37,
@@ -424,6 +449,7 @@ const LEVELS = [
     },
     {
         id: 21,
+        sourceId: 21,
         name: '7×7',
         chapter: 1,
         par: 44,
@@ -443,6 +469,7 @@ const LEVELS = [
     },
     {
         id: 22,
+        sourceId: 22,
         name: '7×7',
         chapter: 1,
         par: 29,
@@ -462,6 +489,7 @@ const LEVELS = [
     },
     {
         id: 23,
+        sourceId: 23,
         name: '7×7',
         chapter: 1,
         par: 17,
@@ -481,6 +509,7 @@ const LEVELS = [
     },
     {
         id: 24,
+        sourceId: 24,
         name: '7×7',
         chapter: 1,
         par: 41,
@@ -500,6 +529,7 @@ const LEVELS = [
     },
     {
         id: 25,
+        sourceId: 25,
         name: '9×6',
         chapter: 1,
         par: 30,
@@ -518,6 +548,7 @@ const LEVELS = [
     },
     {
         id: 26,
+        sourceId: 26,
         name: '6×9',
         chapter: 1,
         par: 46,
@@ -539,6 +570,7 @@ const LEVELS = [
     },
     {
         id: 27,
+        sourceId: 27,
         name: '9×6',
         chapter: 1,
         par: 41,
@@ -557,6 +589,7 @@ const LEVELS = [
     },
     {
         id: 28,
+        sourceId: 28,
         name: '11×5',
         chapter: 1,
         par: 45,
@@ -574,6 +607,7 @@ const LEVELS = [
     },
     {
         id: 29,
+        sourceId: 29,
         name: '7×8',
         chapter: 2,
         par: 47,
@@ -594,6 +628,7 @@ const LEVELS = [
     },
     {
         id: 30,
+        sourceId: 30,
         name: '8×7',
         chapter: 2,
         par: 34,
@@ -613,6 +648,7 @@ const LEVELS = [
     },
     {
         id: 31,
+        sourceId: 31,
         name: '7×8',
         chapter: 2,
         par: 37,
@@ -633,6 +669,7 @@ const LEVELS = [
     },
     {
         id: 32,
+        sourceId: 32,
         name: '7×8',
         chapter: 2,
         par: 47,
@@ -653,6 +690,7 @@ const LEVELS = [
     },
     {
         id: 33,
+        sourceId: 33,
         name: '8×7',
         chapter: 2,
         par: 25,
@@ -672,6 +710,7 @@ const LEVELS = [
     },
     {
         id: 34,
+        sourceId: 34,
         name: '7×8',
         chapter: 2,
         par: 26,
@@ -692,6 +731,7 @@ const LEVELS = [
     },
     {
         id: 35,
+        sourceId: 35,
         name: '10×6',
         chapter: 2,
         par: 48,
@@ -710,6 +750,7 @@ const LEVELS = [
     },
     {
         id: 36,
+        sourceId: 36,
         name: '6×10',
         chapter: 2,
         par: 77,
@@ -732,6 +773,7 @@ const LEVELS = [
     },
     {
         id: 37,
+        sourceId: 37,
         name: '9×7',
         chapter: 2,
         par: 37,
@@ -751,6 +793,7 @@ const LEVELS = [
     },
     {
         id: 38,
+        sourceId: 38,
         name: '7×9',
         chapter: 2,
         par: 71,
@@ -772,6 +815,7 @@ const LEVELS = [
     },
     {
         id: 39,
+        sourceId: 39,
         name: '7×9',
         chapter: 2,
         par: 47,
@@ -793,6 +837,7 @@ const LEVELS = [
     },
     {
         id: 40,
+        sourceId: 40,
         name: '7×9',
         chapter: 2,
         par: 52,
@@ -814,6 +859,7 @@ const LEVELS = [
     },
     {
         id: 41,
+        sourceId: 41,
         name: '8×8',
         chapter: 2,
         par: 41,
@@ -834,6 +880,7 @@ const LEVELS = [
     },
     {
         id: 42,
+        sourceId: 42,
         name: '8×8',
         chapter: 2,
         par: 52,
@@ -854,6 +901,7 @@ const LEVELS = [
     },
     {
         id: 43,
+        sourceId: 43,
         name: '8×8',
         chapter: 2,
         par: 64,
@@ -874,6 +922,7 @@ const LEVELS = [
     },
     {
         id: 44,
+        sourceId: 44,
         name: '8×8',
         chapter: 2,
         par: 155,
@@ -894,6 +943,7 @@ const LEVELS = [
     },
     {
         id: 45,
+        sourceId: 45,
         name: '8×8',
         chapter: 2,
         par: 35,
@@ -914,6 +964,7 @@ const LEVELS = [
     },
     {
         id: 46,
+        sourceId: 46,
         name: '8×8',
         chapter: 2,
         par: 25,
@@ -934,6 +985,7 @@ const LEVELS = [
     },
     {
         id: 47,
+        sourceId: 47,
         name: '10×7',
         chapter: 2,
         par: 114,
@@ -953,6 +1005,7 @@ const LEVELS = [
     },
     {
         id: 48,
+        sourceId: 48,
         name: '10×7',
         chapter: 2,
         par: 76,
@@ -972,6 +1025,7 @@ const LEVELS = [
     },
     {
         id: 49,
+        sourceId: 49,
         name: '10×7',
         chapter: 2,
         par: 37,
@@ -991,6 +1045,7 @@ const LEVELS = [
     },
     {
         id: 50,
+        sourceId: 50,
         name: '10×7',
         chapter: 2,
         par: 98,
@@ -1010,6 +1065,7 @@ const LEVELS = [
     },
     {
         id: 51,
+        sourceId: 51,
         name: '10×7',
         chapter: 2,
         par: 92,
@@ -1029,6 +1085,7 @@ const LEVELS = [
     },
     {
         id: 52,
+        sourceId: 52,
         name: '10×7',
         chapter: 2,
         par: 64,
@@ -1048,6 +1105,7 @@ const LEVELS = [
     },
     {
         id: 53,
+        sourceId: 53,
         name: '10×7',
         chapter: 2,
         par: 63,
@@ -1067,6 +1125,7 @@ const LEVELS = [
     },
     {
         id: 54,
+        sourceId: 54,
         name: '8×9',
         chapter: 2,
         par: 60,
@@ -1088,6 +1147,7 @@ const LEVELS = [
     },
     {
         id: 55,
+        sourceId: 55,
         name: '9×8',
         chapter: 2,
         par: 78,
@@ -1108,6 +1168,7 @@ const LEVELS = [
     },
     {
         id: 56,
+        sourceId: 56,
         name: '9×8',
         chapter: 2,
         par: 49,
@@ -1128,6 +1189,7 @@ const LEVELS = [
     },
     {
         id: 57,
+        sourceId: 57,
         name: '9×8',
         chapter: 3,
         par: 50,
@@ -1148,6 +1210,7 @@ const LEVELS = [
     },
     {
         id: 58,
+        sourceId: 58,
         name: '12×6',
         chapter: 3,
         par: 107,
@@ -1166,6 +1229,7 @@ const LEVELS = [
     },
     {
         id: 59,
+        sourceId: 59,
         name: '9×8',
         chapter: 3,
         par: 71,
@@ -1186,6 +1250,7 @@ const LEVELS = [
     },
     {
         id: 60,
+        sourceId: 60,
         name: '9×8',
         chapter: 3,
         par: 83,
@@ -1206,6 +1271,7 @@ const LEVELS = [
     },
     {
         id: 61,
+        sourceId: 61,
         name: '9×8',
         chapter: 3,
         par: 105,
@@ -1226,6 +1292,7 @@ const LEVELS = [
     },
     {
         id: 62,
+        sourceId: 62,
         name: '9×8',
         chapter: 3,
         par: 134,
@@ -1246,6 +1313,7 @@ const LEVELS = [
     },
     {
         id: 63,
+        sourceId: 63,
         name: '8×9',
         chapter: 3,
         par: 34,
@@ -1267,6 +1335,7 @@ const LEVELS = [
     },
     {
         id: 64,
+        sourceId: 64,
         name: '15×5',
         chapter: 3,
         par: 156,
@@ -1284,6 +1353,7 @@ const LEVELS = [
     },
     {
         id: 65,
+        sourceId: 65,
         name: '11×7',
         chapter: 3,
         par: 83,
@@ -1303,6 +1373,7 @@ const LEVELS = [
     },
     {
         id: 66,
+        sourceId: 66,
         name: '11×7',
         chapter: 3,
         par: 189,
@@ -1322,6 +1393,7 @@ const LEVELS = [
     },
     {
         id: 67,
+        sourceId: 67,
         name: '11×7',
         chapter: 3,
         par: 135,
@@ -1341,6 +1413,7 @@ const LEVELS = [
     },
     {
         id: 68,
+        sourceId: 68,
         name: '13×6',
         chapter: 3,
         par: 64,
@@ -1359,6 +1432,7 @@ const LEVELS = [
     },
     {
         id: 69,
+        sourceId: 69,
         name: '10×8',
         chapter: 3,
         par: 64,
@@ -1379,6 +1453,7 @@ const LEVELS = [
     },
     {
         id: 70,
+        sourceId: 70,
         name: '10×8',
         chapter: 3,
         par: 100,
@@ -1399,6 +1474,7 @@ const LEVELS = [
     },
     {
         id: 71,
+        sourceId: 71,
         name: '8×10',
         chapter: 3,
         par: 82,
@@ -1421,6 +1497,7 @@ const LEVELS = [
     },
     {
         id: 72,
+        sourceId: 72,
         name: '8×10',
         chapter: 3,
         par: 102,
@@ -1443,6 +1520,7 @@ const LEVELS = [
     },
     {
         id: 73,
+        sourceId: 73,
         name: '10×8',
         chapter: 3,
         par: 155,
@@ -1463,6 +1541,7 @@ const LEVELS = [
     },
     {
         id: 74,
+        sourceId: 74,
         name: '8×10',
         chapter: 3,
         par: 53,
@@ -1485,6 +1564,7 @@ const LEVELS = [
     },
     {
         id: 75,
+        sourceId: 75,
         name: '8×10',
         chapter: 3,
         par: 164,
@@ -1507,6 +1587,7 @@ const LEVELS = [
     },
     {
         id: 76,
+        sourceId: 76,
         name: '10×8',
         chapter: 3,
         par: 155,
@@ -1527,6 +1608,7 @@ const LEVELS = [
     },
     {
         id: 77,
+        sourceId: 77,
         name: '8×10',
         chapter: 3,
         par: 0,
@@ -1549,6 +1631,7 @@ const LEVELS = [
     },
     {
         id: 78,
+        sourceId: 78,
         name: '9×9',
         chapter: 3,
         par: 61,
@@ -1570,6 +1653,7 @@ const LEVELS = [
     },
     {
         id: 79,
+        sourceId: 79,
         name: '9×9',
         chapter: 3,
         par: 79,
@@ -1591,6 +1675,7 @@ const LEVELS = [
     },
     {
         id: 80,
+        sourceId: 80,
         name: '9×9',
         chapter: 3,
         par: 138,
@@ -1612,6 +1697,7 @@ const LEVELS = [
     },
     {
         id: 81,
+        sourceId: 81,
         name: '9×9',
         chapter: 3,
         par: 76,
@@ -1633,6 +1719,7 @@ const LEVELS = [
     },
     {
         id: 82,
+        sourceId: 82,
         name: '9×9',
         chapter: 3,
         par: 0,
@@ -1654,6 +1741,7 @@ const LEVELS = [
     },
     {
         id: 83,
+        sourceId: 83,
         name: '9×9',
         chapter: 3,
         par: 0,
@@ -1675,6 +1763,7 @@ const LEVELS = [
     },
     {
         id: 84,
+        sourceId: 84,
         name: '12×7',
         chapter: 3,
         par: 0,
@@ -1694,6 +1783,7 @@ const LEVELS = [
     },
     {
         id: 85,
+        sourceId: 85,
         name: '11×8',
         chapter: 4,
         par: 88,
@@ -1714,6 +1804,7 @@ const LEVELS = [
     },
     {
         id: 86,
+        sourceId: 86,
         name: '11×8',
         chapter: 4,
         par: 99,
@@ -1734,6 +1825,7 @@ const LEVELS = [
     },
     {
         id: 87,
+        sourceId: 87,
         name: '11×8',
         chapter: 4,
         par: 89,
@@ -1754,6 +1846,7 @@ const LEVELS = [
     },
     {
         id: 88,
+        sourceId: 88,
         name: '11×8',
         chapter: 4,
         par: 125,
@@ -1774,6 +1867,7 @@ const LEVELS = [
     },
     {
         id: 89,
+        sourceId: 89,
         name: '11×8',
         chapter: 4,
         par: 117,
@@ -1794,6 +1888,7 @@ const LEVELS = [
     },
     {
         id: 90,
+        sourceId: 90,
         name: '11×8',
         chapter: 4,
         par: 149,
@@ -1814,6 +1909,7 @@ const LEVELS = [
     },
     {
         id: 91,
+        sourceId: 91,
         name: '11×8',
         chapter: 4,
         par: 135,
@@ -1834,6 +1930,7 @@ const LEVELS = [
     },
     {
         id: 92,
+        sourceId: 92,
         name: '8×11',
         chapter: 4,
         par: 56,
@@ -1857,6 +1954,7 @@ const LEVELS = [
     },
     {
         id: 93,
+        sourceId: 93,
         name: '10×9',
         chapter: 4,
         par: 85,
@@ -1878,6 +1976,7 @@ const LEVELS = [
     },
     {
         id: 94,
+        sourceId: 94,
         name: '9×10',
         chapter: 4,
         par: 131,
@@ -1900,6 +1999,7 @@ const LEVELS = [
     },
     {
         id: 95,
+        sourceId: 95,
         name: '9×10',
         chapter: 4,
         par: 100,
@@ -1922,6 +2022,7 @@ const LEVELS = [
     },
     {
         id: 96,
+        sourceId: 96,
         name: '10×9',
         chapter: 4,
         par: 95,
@@ -1943,6 +2044,7 @@ const LEVELS = [
     },
     {
         id: 97,
+        sourceId: 97,
         name: '9×10',
         chapter: 4,
         par: 149,
@@ -1965,6 +2067,7 @@ const LEVELS = [
     },
     {
         id: 98,
+        sourceId: 98,
         name: '10×9',
         chapter: 4,
         par: 146,
@@ -1986,6 +2089,7 @@ const LEVELS = [
     },
     {
         id: 99,
+        sourceId: 99,
         name: '10×9',
         chapter: 4,
         par: 106,
@@ -2007,6 +2111,7 @@ const LEVELS = [
     },
     {
         id: 100,
+        sourceId: 100,
         name: '10×9',
         chapter: 4,
         par: 134,
@@ -2028,6 +2133,7 @@ const LEVELS = [
     },
     {
         id: 101,
+        sourceId: 101,
         name: '10×9',
         chapter: 4,
         par: 121,
@@ -2049,6 +2155,7 @@ const LEVELS = [
     },
     {
         id: 102,
+        sourceId: 102,
         name: '9×10',
         chapter: 4,
         par: 138,
@@ -2071,6 +2178,7 @@ const LEVELS = [
     },
     {
         id: 103,
+        sourceId: 103,
         name: '10×9',
         chapter: 4,
         par: 66,
@@ -2092,6 +2200,7 @@ const LEVELS = [
     },
     {
         id: 104,
+        sourceId: 104,
         name: '13×7',
         chapter: 4,
         par: 0,
@@ -2111,6 +2220,7 @@ const LEVELS = [
     },
     {
         id: 105,
+        sourceId: 105,
         name: '8×12',
         chapter: 4,
         par: 97,
@@ -2135,6 +2245,7 @@ const LEVELS = [
     },
     {
         id: 106,
+        sourceId: 106,
         name: '12×8',
         chapter: 4,
         par: 82,
@@ -2155,6 +2266,7 @@ const LEVELS = [
     },
     {
         id: 107,
+        sourceId: 107,
         name: '12×8',
         chapter: 4,
         par: 110,
@@ -2175,6 +2287,7 @@ const LEVELS = [
     },
     {
         id: 108,
+        sourceId: 108,
         name: '14×7',
         chapter: 4,
         par: 0,
@@ -2194,6 +2307,7 @@ const LEVELS = [
     },
     {
         id: 109,
+        sourceId: 109,
         name: '11×9',
         chapter: 4,
         par: 104,
@@ -2215,6 +2329,7 @@ const LEVELS = [
     },
     {
         id: 110,
+        sourceId: 110,
         name: '9×11',
         chapter: 4,
         par: 38,
@@ -2238,6 +2353,7 @@ const LEVELS = [
     },
     {
         id: 111,
+        sourceId: 111,
         name: '11×9',
         chapter: 4,
         par: 227,
@@ -2259,6 +2375,7 @@ const LEVELS = [
     },
     {
         id: 112,
+        sourceId: 112,
         name: '9×11',
         chapter: 4,
         par: 96,
@@ -2282,6 +2399,7 @@ const LEVELS = [
     },
     {
         id: 113,
+        sourceId: 113,
         name: '10×10',
         chapter: 5,
         par: 169,
@@ -2304,6 +2422,7 @@ const LEVELS = [
     },
     {
         id: 114,
+        sourceId: 114,
         name: '10×10',
         chapter: 5,
         par: 172,
@@ -2326,6 +2445,7 @@ const LEVELS = [
     },
     {
         id: 115,
+        sourceId: 115,
         name: '13×8',
         chapter: 5,
         par: 125,
@@ -2346,6 +2466,7 @@ const LEVELS = [
     },
     {
         id: 116,
+        sourceId: 116,
         name: '15×7',
         chapter: 5,
         par: 197,
@@ -2365,6 +2486,7 @@ const LEVELS = [
     },
     {
         id: 117,
+        sourceId: 117,
         name: '9×12',
         chapter: 5,
         par: 0,
@@ -2389,6 +2511,7 @@ const LEVELS = [
     },
     {
         id: 118,
+        sourceId: 118,
         name: '10×11',
         chapter: 5,
         par: 105,
@@ -2412,6 +2535,7 @@ const LEVELS = [
     },
     {
         id: 119,
+        sourceId: 119,
         name: '10×11',
         chapter: 5,
         par: 181,
@@ -2435,6 +2559,7 @@ const LEVELS = [
     },
     {
         id: 120,
+        sourceId: 120,
         name: '10×11',
         chapter: 5,
         par: 144,
@@ -2458,6 +2583,7 @@ const LEVELS = [
     },
     {
         id: 121,
+        sourceId: 121,
         name: '10×11',
         chapter: 5,
         par: 131,
@@ -2481,6 +2607,7 @@ const LEVELS = [
     },
     {
         id: 122,
+        sourceId: 122,
         name: '10×11',
         chapter: 5,
         par: 128,
@@ -2504,6 +2631,7 @@ const LEVELS = [
     },
     {
         id: 123,
+        sourceId: 123,
         name: '11×10',
         chapter: 5,
         par: 178,
@@ -2526,6 +2654,7 @@ const LEVELS = [
     },
     {
         id: 124,
+        sourceId: 124,
         name: '10×11',
         chapter: 5,
         par: 156,
@@ -2549,6 +2678,7 @@ const LEVELS = [
     },
     {
         id: 125,
+        sourceId: 125,
         name: '10×11',
         chapter: 5,
         par: 97,
@@ -2572,6 +2702,7 @@ const LEVELS = [
     },
     {
         id: 126,
+        sourceId: 126,
         name: '10×11',
         chapter: 5,
         par: 0,
@@ -2595,6 +2726,7 @@ const LEVELS = [
     },
     {
         id: 127,
+        sourceId: 127,
         name: '11×10',
         chapter: 5,
         par: 0,
@@ -2617,6 +2749,7 @@ const LEVELS = [
     },
     {
         id: 128,
+        sourceId: 128,
         name: '11×10',
         chapter: 5,
         par: 0,
@@ -2639,6 +2772,7 @@ const LEVELS = [
     },
     {
         id: 129,
+        sourceId: 129,
         name: '14×8',
         chapter: 5,
         par: 0,
@@ -2659,6 +2793,7 @@ const LEVELS = [
     },
     {
         id: 130,
+        sourceId: 130,
         name: '19×6',
         chapter: 5,
         par: 101,
@@ -2677,6 +2812,7 @@ const LEVELS = [
     },
     {
         id: 131,
+        sourceId: 131,
         name: '13×9',
         chapter: 5,
         par: 120,
@@ -2698,6 +2834,7 @@ const LEVELS = [
     },
     {
         id: 132,
+        sourceId: 132,
         name: '13×9',
         chapter: 5,
         par: 178,
@@ -2719,6 +2856,7 @@ const LEVELS = [
     },
     {
         id: 133,
+        sourceId: 133,
         name: '9×13',
         chapter: 5,
         par: 177,
@@ -2744,6 +2882,7 @@ const LEVELS = [
     },
     {
         id: 134,
+        sourceId: 134,
         name: '9×13',
         chapter: 5,
         par: 45,
@@ -2769,6 +2908,7 @@ const LEVELS = [
     },
     {
         id: 135,
+        sourceId: 135,
         name: '12×10',
         chapter: 5,
         par: 201,
@@ -2791,6 +2931,7 @@ const LEVELS = [
     },
     {
         id: 136,
+        sourceId: 136,
         name: '12×10',
         chapter: 5,
         par: 146,
@@ -2813,6 +2954,7 @@ const LEVELS = [
     },
     {
         id: 137,
+        sourceId: 137,
         name: '12×10',
         chapter: 5,
         par: 244,
@@ -2835,6 +2977,7 @@ const LEVELS = [
     },
     {
         id: 138,
+        sourceId: 138,
         name: '10×12',
         chapter: 5,
         par: 94,
@@ -2859,6 +3002,7 @@ const LEVELS = [
     },
     {
         id: 139,
+        sourceId: 139,
         name: '12×10',
         chapter: 5,
         par: 125,
@@ -2881,6 +3025,7 @@ const LEVELS = [
     },
     {
         id: 140,
+        sourceId: 140,
         name: '15×8',
         chapter: 5,
         par: 135,
@@ -2901,6 +3046,7 @@ const LEVELS = [
     },
     {
         id: 141,
+        sourceId: 141,
         name: '11×11',
         chapter: 6,
         par: 155,
@@ -2924,6 +3070,7 @@ const LEVELS = [
     },
     {
         id: 142,
+        sourceId: 142,
         name: '11×11',
         chapter: 6,
         par: 92,
@@ -2947,6 +3094,7 @@ const LEVELS = [
     },
     {
         id: 143,
+        sourceId: 143,
         name: '11×11',
         chapter: 6,
         par: 111,
@@ -2970,6 +3118,7 @@ const LEVELS = [
     },
     {
         id: 144,
+        sourceId: 144,
         name: '11×11',
         chapter: 6,
         par: 43,
@@ -2993,6 +3142,7 @@ const LEVELS = [
     },
     {
         id: 145,
+        sourceId: 145,
         name: '11×11',
         chapter: 6,
         par: 0,
@@ -3016,6 +3166,7 @@ const LEVELS = [
     },
     {
         id: 146,
+        sourceId: 146,
         name: '11×11',
         chapter: 6,
         par: 0,
@@ -3039,6 +3190,7 @@ const LEVELS = [
     },
     {
         id: 147,
+        sourceId: 147,
         name: '11×11',
         chapter: 6,
         par: 183,
@@ -3062,6 +3214,7 @@ const LEVELS = [
     },
     {
         id: 148,
+        sourceId: 148,
         name: '11×11',
         chapter: 6,
         par: 125,
@@ -3085,6 +3238,7 @@ const LEVELS = [
     },
     {
         id: 149,
+        sourceId: 149,
         name: '11×11',
         chapter: 6,
         par: 0,
@@ -3108,6 +3262,7 @@ const LEVELS = [
     },
     {
         id: 150,
+        sourceId: 150,
         name: '11×11',
         chapter: 6,
         par: 0,
@@ -3131,6 +3286,7 @@ const LEVELS = [
     },
     {
         id: 151,
+        sourceId: 151,
         name: '11×11',
         chapter: 6,
         par: 47,
@@ -3154,6 +3310,7 @@ const LEVELS = [
     },
     {
         id: 152,
+        sourceId: 152,
         name: '11×11',
         chapter: 6,
         par: 0,
@@ -3177,6 +3334,7 @@ const LEVELS = [
     },
     {
         id: 153,
+        sourceId: 153,
         name: '11×11',
         chapter: 6,
         par: 0,
@@ -3200,6 +3358,7 @@ const LEVELS = [
     },
     {
         id: 154,
+        sourceId: 154,
         name: '11×11',
         chapter: 6,
         par: 0,
@@ -3223,6 +3382,7 @@ const LEVELS = [
     },
     {
         id: 155,
+        sourceId: 155,
         name: '9×14',
         chapter: 6,
         par: 69,
@@ -3249,6 +3409,7 @@ const LEVELS = [
     },
     {
         id: 156,
+        sourceId: 156,
         name: '14×9',
         chapter: 6,
         par: 245,
@@ -3270,6 +3431,7 @@ const LEVELS = [
     },
     {
         id: 157,
+        sourceId: 157,
         name: '14×9',
         chapter: 6,
         par: 290,
@@ -3291,6 +3453,7 @@ const LEVELS = [
     },
     {
         id: 158,
+        sourceId: 158,
         name: '10×13',
         chapter: 6,
         par: 0,
@@ -3316,6 +3479,7 @@ const LEVELS = [
     },
     {
         id: 159,
+        sourceId: 159,
         name: '13×10',
         chapter: 6,
         par: 0,
@@ -3338,6 +3502,7 @@ const LEVELS = [
     },
     {
         id: 160,
+        sourceId: 160,
         name: '10×13',
         chapter: 6,
         par: 0,
@@ -3363,6 +3528,7 @@ const LEVELS = [
     },
     {
         id: 161,
+        sourceId: 161,
         name: '11×12',
         chapter: 6,
         par: 195,
@@ -3387,6 +3553,7 @@ const LEVELS = [
     },
     {
         id: 162,
+        sourceId: 162,
         name: '11×12',
         chapter: 6,
         par: 0,
@@ -3411,6 +3578,7 @@ const LEVELS = [
     },
     {
         id: 163,
+        sourceId: 163,
         name: '12×11',
         chapter: 6,
         par: 193,
@@ -3434,6 +3602,7 @@ const LEVELS = [
     },
     {
         id: 164,
+        sourceId: 164,
         name: '11×12',
         chapter: 6,
         par: 0,
@@ -3458,6 +3627,7 @@ const LEVELS = [
     },
     {
         id: 165,
+        sourceId: 165,
         name: '12×11',
         chapter: 6,
         par: 0,
@@ -3481,6 +3651,7 @@ const LEVELS = [
     },
     {
         id: 166,
+        sourceId: 166,
         name: '12×11',
         chapter: 6,
         par: 0,
@@ -3504,6 +3675,7 @@ const LEVELS = [
     },
     {
         id: 167,
+        sourceId: 167,
         name: '15×9',
         chapter: 6,
         par: 233,
@@ -3525,6 +3697,7 @@ const LEVELS = [
     },
     {
         id: 168,
+        sourceId: 168,
         name: '9×15',
         chapter: 6,
         par: 212,
@@ -3552,6 +3725,7 @@ const LEVELS = [
     },
     {
         id: 169,
+        sourceId: 169,
         name: '14×10',
         chapter: 7,
         par: 164,
@@ -3574,6 +3748,7 @@ const LEVELS = [
     },
     {
         id: 170,
+        sourceId: 170,
         name: '14×10',
         chapter: 7,
         par: 0,
@@ -3596,6 +3771,7 @@ const LEVELS = [
     },
     {
         id: 171,
+        sourceId: 171,
         name: '14×10',
         chapter: 7,
         par: 0,
@@ -3618,6 +3794,7 @@ const LEVELS = [
     },
     {
         id: 172,
+        sourceId: 172,
         name: '11×13',
         chapter: 7,
         par: 78,
@@ -3643,6 +3820,7 @@ const LEVELS = [
     },
     {
         id: 173,
+        sourceId: 173,
         name: '13×11',
         chapter: 7,
         par: 0,
@@ -3666,6 +3844,7 @@ const LEVELS = [
     },
     {
         id: 174,
+        sourceId: 174,
         name: '11×13',
         chapter: 7,
         par: 0,
@@ -3691,6 +3870,7 @@ const LEVELS = [
     },
     {
         id: 175,
+        sourceId: 175,
         name: '11×13',
         chapter: 7,
         par: 0,
@@ -3716,6 +3896,7 @@ const LEVELS = [
     },
     {
         id: 176,
+        sourceId: 176,
         name: '11×13',
         chapter: 7,
         par: 0,
@@ -3741,6 +3922,7 @@ const LEVELS = [
     },
     {
         id: 177,
+        sourceId: 177,
         name: '13×11',
         chapter: 7,
         par: 0,
@@ -3764,6 +3946,7 @@ const LEVELS = [
     },
     {
         id: 178,
+        sourceId: 178,
         name: '12×12',
         chapter: 7,
         par: 0,
@@ -3788,6 +3971,7 @@ const LEVELS = [
     },
     {
         id: 179,
+        sourceId: 179,
         name: '12×12',
         chapter: 7,
         par: 0,
@@ -3812,6 +3996,7 @@ const LEVELS = [
     },
     {
         id: 180,
+        sourceId: 180,
         name: '15×10',
         chapter: 7,
         par: 126,
@@ -3834,6 +4019,7 @@ const LEVELS = [
     },
     {
         id: 181,
+        sourceId: 181,
         name: '17×9',
         chapter: 7,
         par: 0,
@@ -3855,6 +4041,7 @@ const LEVELS = [
     },
     {
         id: 182,
+        sourceId: 182,
         name: '14×11',
         chapter: 7,
         par: 206,
@@ -3878,6 +4065,7 @@ const LEVELS = [
     },
     {
         id: 183,
+        sourceId: 183,
         name: '13×12',
         chapter: 7,
         par: 0,
@@ -3902,6 +4090,7 @@ const LEVELS = [
     },
     {
         id: 184,
+        sourceId: 184,
         name: '13×12',
         chapter: 7,
         par: 0,
@@ -3926,6 +4115,7 @@ const LEVELS = [
     },
     {
         id: 185,
+        sourceId: 185,
         name: '16×10',
         chapter: 7,
         par: 269,
@@ -3948,6 +4138,7 @@ const LEVELS = [
     },
     {
         id: 186,
+        sourceId: 186,
         name: '16×10',
         chapter: 7,
         par: 0,
@@ -3970,6 +4161,7 @@ const LEVELS = [
     },
     {
         id: 187,
+        sourceId: 187,
         name: '20×8',
         chapter: 7,
         par: 0,
@@ -3990,6 +4182,7 @@ const LEVELS = [
     },
     {
         id: 188,
+        sourceId: 188,
         name: '9×18',
         chapter: 7,
         par: 88,
@@ -4020,6 +4213,7 @@ const LEVELS = [
     },
     {
         id: 189,
+        sourceId: 189,
         name: '15×11',
         chapter: 7,
         par: 0,
@@ -4043,6 +4237,7 @@ const LEVELS = [
     },
     {
         id: 190,
+        sourceId: 190,
         name: '15×11',
         chapter: 7,
         par: 0,
@@ -4066,6 +4261,7 @@ const LEVELS = [
     },
     {
         id: 191,
+        sourceId: 191,
         name: '15×11',
         chapter: 7,
         par: 0,
@@ -4089,6 +4285,7 @@ const LEVELS = [
     },
     {
         id: 192,
+        sourceId: 192,
         name: '14×12',
         chapter: 7,
         par: 0,
@@ -4113,6 +4310,7 @@ const LEVELS = [
     },
     {
         id: 193,
+        sourceId: 193,
         name: '12×14',
         chapter: 7,
         par: 0,
@@ -4139,6 +4337,7 @@ const LEVELS = [
     },
     {
         id: 194,
+        sourceId: 194,
         name: '13×13',
         chapter: 7,
         par: 79,
@@ -4164,6 +4363,7 @@ const LEVELS = [
     },
     {
         id: 195,
+        sourceId: 195,
         name: '13×13',
         chapter: 7,
         par: 0,
@@ -4189,6 +4389,7 @@ const LEVELS = [
     },
     {
         id: 196,
+        sourceId: 196,
         name: '13×13',
         chapter: 7,
         par: 0,
@@ -4214,6 +4415,7 @@ const LEVELS = [
     },
     {
         id: 197,
+        sourceId: 197,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4239,6 +4441,7 @@ const LEVELS = [
     },
     {
         id: 198,
+        sourceId: 198,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4264,6 +4467,7 @@ const LEVELS = [
     },
     {
         id: 199,
+        sourceId: 199,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4289,6 +4493,7 @@ const LEVELS = [
     },
     {
         id: 200,
+        sourceId: 200,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4314,6 +4519,7 @@ const LEVELS = [
     },
     {
         id: 201,
+        sourceId: 201,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4339,6 +4545,7 @@ const LEVELS = [
     },
     {
         id: 202,
+        sourceId: 202,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4364,6 +4571,7 @@ const LEVELS = [
     },
     {
         id: 203,
+        sourceId: 203,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4389,6 +4597,7 @@ const LEVELS = [
     },
     {
         id: 204,
+        sourceId: 204,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4414,6 +4623,7 @@ const LEVELS = [
     },
     {
         id: 205,
+        sourceId: 205,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4439,6 +4649,7 @@ const LEVELS = [
     },
     {
         id: 206,
+        sourceId: 206,
         name: '13×13',
         chapter: 8,
         par: 0,
@@ -4464,6 +4675,7 @@ const LEVELS = [
     },
     {
         id: 207,
+        sourceId: 207,
         name: '17×10',
         chapter: 8,
         par: 0,
@@ -4486,6 +4698,7 @@ const LEVELS = [
     },
     {
         id: 208,
+        sourceId: 208,
         name: '19×9',
         chapter: 8,
         par: 0,
@@ -4507,6 +4720,7 @@ const LEVELS = [
     },
     {
         id: 209,
+        sourceId: 209,
         name: '19×9',
         chapter: 8,
         par: 0,
@@ -4528,6 +4742,7 @@ const LEVELS = [
     },
     {
         id: 210,
+        sourceId: 210,
         name: '15×12',
         chapter: 8,
         par: 0,
@@ -4552,6 +4767,7 @@ const LEVELS = [
     },
     {
         id: 211,
+        sourceId: 211,
         name: '15×12',
         chapter: 8,
         par: 0,
@@ -4576,6 +4792,7 @@ const LEVELS = [
     },
     {
         id: 212,
+        sourceId: 212,
         name: '15×12',
         chapter: 8,
         par: 0,
@@ -4600,6 +4817,7 @@ const LEVELS = [
     },
     {
         id: 213,
+        sourceId: 213,
         name: '12×15',
         chapter: 8,
         par: 0,
@@ -4627,6 +4845,7 @@ const LEVELS = [
     },
     {
         id: 214,
+        sourceId: 214,
         name: '12×15',
         chapter: 8,
         par: 0,
@@ -4654,6 +4873,7 @@ const LEVELS = [
     },
     {
         id: 215,
+        sourceId: 215,
         name: '14×13',
         chapter: 8,
         par: 162,
@@ -4679,6 +4899,7 @@ const LEVELS = [
     },
     {
         id: 216,
+        sourceId: 216,
         name: '13×14',
         chapter: 8,
         par: 0,
@@ -4705,6 +4926,7 @@ const LEVELS = [
     },
     {
         id: 217,
+        sourceId: 217,
         name: '13×14',
         chapter: 8,
         par: 0,
@@ -4731,6 +4953,7 @@ const LEVELS = [
     },
     {
         id: 218,
+        sourceId: 218,
         name: '13×14',
         chapter: 8,
         par: 0,
@@ -4757,6 +4980,7 @@ const LEVELS = [
     },
     {
         id: 219,
+        sourceId: 219,
         name: '17×11',
         chapter: 8,
         par: 224,
@@ -4780,6 +5004,7 @@ const LEVELS = [
     },
     {
         id: 220,
+        sourceId: 220,
         name: '17×11',
         chapter: 8,
         par: 0,
@@ -4803,6 +5028,7 @@ const LEVELS = [
     },
     {
         id: 221,
+        sourceId: 221,
         name: '16×12',
         chapter: 8,
         par: 243,
@@ -4827,6 +5053,7 @@ const LEVELS = [
     },
     {
         id: 222,
+        sourceId: 222,
         name: '16×12',
         chapter: 8,
         par: 0,
@@ -4851,6 +5078,7 @@ const LEVELS = [
     },
     {
         id: 223,
+        sourceId: 223,
         name: '16×12',
         chapter: 8,
         par: 0,
@@ -4875,6 +5103,7 @@ const LEVELS = [
     },
     {
         id: 224,
+        sourceId: 224,
         name: '16×12',
         chapter: 8,
         par: 0,
@@ -4899,6 +5128,7 @@ const LEVELS = [
     },
     {
         id: 225,
+        sourceId: 225,
         name: '16×12',
         chapter: 9,
         par: 0,
@@ -4923,6 +5153,7 @@ const LEVELS = [
     },
     {
         id: 226,
+        sourceId: 226,
         name: '16×12',
         chapter: 9,
         par: 0,
@@ -4947,6 +5178,7 @@ const LEVELS = [
     },
     {
         id: 227,
+        sourceId: 227,
         name: '15×13',
         chapter: 9,
         par: 0,
@@ -4972,6 +5204,7 @@ const LEVELS = [
     },
     {
         id: 228,
+        sourceId: 228,
         name: '15×13',
         chapter: 9,
         par: 0,
@@ -4997,6 +5230,7 @@ const LEVELS = [
     },
     {
         id: 229,
+        sourceId: 229,
         name: '15×13',
         chapter: 9,
         par: 0,
@@ -5022,6 +5256,7 @@ const LEVELS = [
     },
     {
         id: 230,
+        sourceId: 230,
         name: '15×13',
         chapter: 9,
         par: 0,
@@ -5047,6 +5282,7 @@ const LEVELS = [
     },
     {
         id: 231,
+        sourceId: 231,
         name: '15×13',
         chapter: 9,
         par: 0,
@@ -5072,6 +5308,7 @@ const LEVELS = [
     },
     {
         id: 232,
+        sourceId: 232,
         name: '15×13',
         chapter: 9,
         par: 0,
@@ -5097,6 +5334,7 @@ const LEVELS = [
     },
     {
         id: 233,
+        sourceId: 233,
         name: '13×15',
         chapter: 9,
         par: 0,
@@ -5124,6 +5362,7 @@ const LEVELS = [
     },
     {
         id: 234,
+        sourceId: 234,
         name: '15×13',
         chapter: 9,
         par: 0,
@@ -5149,6 +5388,7 @@ const LEVELS = [
     },
     {
         id: 235,
+        sourceId: 235,
         name: '14×14',
         chapter: 9,
         par: 0,
@@ -5175,6 +5415,7 @@ const LEVELS = [
     },
     {
         id: 236,
+        sourceId: 236,
         name: '14×14',
         chapter: 9,
         par: 0,
@@ -5201,6 +5442,7 @@ const LEVELS = [
     },
     {
         id: 237,
+        sourceId: 237,
         name: '14×14',
         chapter: 9,
         par: 0,
@@ -5227,6 +5469,7 @@ const LEVELS = [
     },
     {
         id: 238,
+        sourceId: 238,
         name: '14×14',
         chapter: 9,
         par: 0,
@@ -5253,6 +5496,7 @@ const LEVELS = [
     },
     {
         id: 239,
+        sourceId: 239,
         name: '14×14',
         chapter: 9,
         par: 0,
@@ -5279,6 +5523,7 @@ const LEVELS = [
     },
     {
         id: 240,
+        sourceId: 240,
         name: '18×11',
         chapter: 9,
         par: 0,
@@ -5302,6 +5547,7 @@ const LEVELS = [
     },
     {
         id: 241,
+        sourceId: 241,
         name: '18×11',
         chapter: 9,
         par: 0,
@@ -5325,6 +5571,7 @@ const LEVELS = [
     },
     {
         id: 242,
+        sourceId: 242,
         name: '17×12',
         chapter: 9,
         par: 79,
@@ -5349,6 +5596,7 @@ const LEVELS = [
     },
     {
         id: 243,
+        sourceId: 243,
         name: '17×12',
         chapter: 9,
         par: 158,
@@ -5373,6 +5621,7 @@ const LEVELS = [
     },
     {
         id: 244,
+        sourceId: 244,
         name: '16×13',
         chapter: 9,
         par: 0,
@@ -5398,6 +5647,7 @@ const LEVELS = [
     },
     {
         id: 245,
+        sourceId: 245,
         name: '16×13',
         chapter: 9,
         par: 0,
@@ -5423,6 +5673,7 @@ const LEVELS = [
     },
     {
         id: 246,
+        sourceId: 246,
         name: '16×13',
         chapter: 9,
         par: 0,
@@ -5448,6 +5699,7 @@ const LEVELS = [
     },
     {
         id: 247,
+        sourceId: 247,
         name: '16×13',
         chapter: 9,
         par: 0,
@@ -5473,6 +5725,7 @@ const LEVELS = [
     },
     {
         id: 248,
+        sourceId: 248,
         name: '16×13',
         chapter: 9,
         par: 0,
@@ -5498,6 +5751,7 @@ const LEVELS = [
     },
     {
         id: 249,
+        sourceId: 249,
         name: '16×13',
         chapter: 9,
         par: 0,
@@ -5523,6 +5777,7 @@ const LEVELS = [
     },
     {
         id: 250,
+        sourceId: 250,
         name: '16×13',
         chapter: 9,
         par: 0,
@@ -5548,6 +5803,7 @@ const LEVELS = [
     },
     {
         id: 251,
+        sourceId: 251,
         name: '13×16',
         chapter: 9,
         par: 0,
@@ -5576,6 +5832,7 @@ const LEVELS = [
     },
     {
         id: 252,
+        sourceId: 252,
         name: '11×19',
         chapter: 9,
         par: 96,
@@ -5607,6 +5864,7 @@ const LEVELS = [
     },
     {
         id: 253,
+        sourceId: 253,
         name: '19×11',
         chapter: 10,
         par: 0,
@@ -5630,6 +5888,7 @@ const LEVELS = [
     },
     {
         id: 254,
+        sourceId: 254,
         name: '15×14',
         chapter: 10,
         par: 0,
@@ -5656,6 +5915,7 @@ const LEVELS = [
     },
     {
         id: 255,
+        sourceId: 255,
         name: '15×14',
         chapter: 10,
         par: 0,
@@ -5682,6 +5942,7 @@ const LEVELS = [
     },
     {
         id: 256,
+        sourceId: 256,
         name: '15×14',
         chapter: 10,
         par: 0,
@@ -5708,6 +5969,7 @@ const LEVELS = [
     },
     {
         id: 257,
+        sourceId: 257,
         name: '14×15',
         chapter: 10,
         par: 0,
@@ -5735,6 +5997,7 @@ const LEVELS = [
     },
     {
         id: 258,
+        sourceId: 258,
         name: '15×14',
         chapter: 10,
         par: 0,
@@ -5761,6 +6024,7 @@ const LEVELS = [
     },
     {
         id: 259,
+        sourceId: 259,
         name: '15×14',
         chapter: 10,
         par: 0,
@@ -5787,6 +6051,7 @@ const LEVELS = [
     },
     {
         id: 260,
+        sourceId: 260,
         name: '14×15',
         chapter: 10,
         par: 0,
@@ -5814,6 +6079,7 @@ const LEVELS = [
     },
     {
         id: 261,
+        sourceId: 261,
         name: '14×15',
         chapter: 10,
         par: 0,
@@ -5841,6 +6107,7 @@ const LEVELS = [
     },
     {
         id: 262,
+        sourceId: 262,
         name: '14×15',
         chapter: 10,
         par: 0,
@@ -5868,6 +6135,7 @@ const LEVELS = [
     },
     {
         id: 263,
+        sourceId: 263,
         name: '12×18',
         chapter: 10,
         par: 0,
@@ -5898,6 +6166,7 @@ const LEVELS = [
     },
     {
         id: 264,
+        sourceId: 264,
         name: '18×12',
         chapter: 10,
         par: 0,
@@ -5922,6 +6191,7 @@ const LEVELS = [
     },
     {
         id: 265,
+        sourceId: 265,
         name: '18×12',
         chapter: 10,
         par: 0,
@@ -5946,6 +6216,7 @@ const LEVELS = [
     },
     {
         id: 266,
+        sourceId: 266,
         name: '18×12',
         chapter: 10,
         par: 119,
@@ -5970,6 +6241,7 @@ const LEVELS = [
     },
     {
         id: 267,
+        sourceId: 267,
         name: '18×12',
         chapter: 10,
         par: 175,
@@ -5994,6 +6266,7 @@ const LEVELS = [
     },
     {
         id: 268,
+        sourceId: 268,
         name: '18×12',
         chapter: 10,
         par: 0,
@@ -6018,6 +6291,7 @@ const LEVELS = [
     },
     {
         id: 269,
+        sourceId: 269,
         name: '18×12',
         chapter: 10,
         par: 0,
@@ -6042,6 +6316,7 @@ const LEVELS = [
     },
     {
         id: 270,
+        sourceId: 270,
         name: '18×12',
         chapter: 10,
         par: 0,
@@ -6066,6 +6341,7 @@ const LEVELS = [
     },
     {
         id: 271,
+        sourceId: 271,
         name: '18×12',
         chapter: 10,
         par: 0,
@@ -6090,6 +6366,7 @@ const LEVELS = [
     },
     {
         id: 272,
+        sourceId: 272,
         name: '22×10',
         chapter: 10,
         par: 349,
@@ -6112,6 +6389,7 @@ const LEVELS = [
     },
     {
         id: 273,
+        sourceId: 273,
         name: '17×13',
         chapter: 10,
         par: 0,
@@ -6137,6 +6415,7 @@ const LEVELS = [
     },
     {
         id: 274,
+        sourceId: 274,
         name: '17×13',
         chapter: 10,
         par: 0,
@@ -6162,6 +6441,7 @@ const LEVELS = [
     },
     {
         id: 275,
+        sourceId: 275,
         name: '17×13',
         chapter: 10,
         par: 0,
@@ -6187,6 +6467,7 @@ const LEVELS = [
     },
     {
         id: 276,
+        sourceId: 276,
         name: '17×13',
         chapter: 10,
         par: 0,
@@ -6212,6 +6493,7 @@ const LEVELS = [
     },
     {
         id: 277,
+        sourceId: 277,
         name: '13×17',
         chapter: 10,
         par: 0,
@@ -6241,6 +6523,7 @@ const LEVELS = [
     },
     {
         id: 278,
+        sourceId: 278,
         name: '16×14',
         chapter: 10,
         par: 0,
@@ -6267,6 +6550,7 @@ const LEVELS = [
     },
     {
         id: 279,
+        sourceId: 279,
         name: '16×14',
         chapter: 10,
         par: 0,
@@ -6293,6 +6577,7 @@ const LEVELS = [
     },
     {
         id: 280,
+        sourceId: 280,
         name: '16×14',
         chapter: 10,
         par: 0,
@@ -6319,6 +6604,7 @@ const LEVELS = [
     },
     {
         id: 281,
+        sourceId: 281,
         name: '16×14',
         chapter: 11,
         par: 0,
@@ -6345,6 +6631,7 @@ const LEVELS = [
     },
     {
         id: 282,
+        sourceId: 282,
         name: '16×14',
         chapter: 11,
         par: 0,
@@ -6371,6 +6658,7 @@ const LEVELS = [
     },
     {
         id: 283,
+        sourceId: 283,
         name: '16×14',
         chapter: 11,
         par: 0,
@@ -6397,6 +6685,7 @@ const LEVELS = [
     },
     {
         id: 284,
+        sourceId: 284,
         name: '16×14',
         chapter: 11,
         par: 0,
@@ -6423,6 +6712,7 @@ const LEVELS = [
     },
     {
         id: 285,
+        sourceId: 285,
         name: '16×14',
         chapter: 11,
         par: 0,
@@ -6449,6 +6739,7 @@ const LEVELS = [
     },
     {
         id: 286,
+        sourceId: 286,
         name: '16×14',
         chapter: 11,
         par: 0,
@@ -6475,6 +6766,7 @@ const LEVELS = [
     },
     {
         id: 287,
+        sourceId: 287,
         name: '14×16',
         chapter: 11,
         par: 0,
@@ -6503,6 +6795,7 @@ const LEVELS = [
     },
     {
         id: 288,
+        sourceId: 288,
         name: '16×14',
         chapter: 11,
         par: 0,
@@ -6529,6 +6822,7 @@ const LEVELS = [
     },
     {
         id: 289,
+        sourceId: 289,
         name: '16×14',
         chapter: 11,
         par: 0,
@@ -6555,6 +6849,7 @@ const LEVELS = [
     },
     {
         id: 290,
+        sourceId: 290,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6582,6 +6877,7 @@ const LEVELS = [
     },
     {
         id: 291,
+        sourceId: 291,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6609,6 +6905,7 @@ const LEVELS = [
     },
     {
         id: 292,
+        sourceId: 292,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6636,6 +6933,7 @@ const LEVELS = [
     },
     {
         id: 293,
+        sourceId: 293,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6663,6 +6961,7 @@ const LEVELS = [
     },
     {
         id: 294,
+        sourceId: 294,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6690,6 +6989,7 @@ const LEVELS = [
     },
     {
         id: 295,
+        sourceId: 295,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6717,6 +7017,7 @@ const LEVELS = [
     },
     {
         id: 296,
+        sourceId: 296,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6744,6 +7045,7 @@ const LEVELS = [
     },
     {
         id: 297,
+        sourceId: 297,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6771,6 +7073,7 @@ const LEVELS = [
     },
     {
         id: 298,
+        sourceId: 298,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6798,6 +7101,7 @@ const LEVELS = [
     },
     {
         id: 299,
+        sourceId: 299,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6825,6 +7129,7 @@ const LEVELS = [
     },
     {
         id: 300,
+        sourceId: 300,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6852,6 +7157,7 @@ const LEVELS = [
     },
     {
         id: 301,
+        sourceId: 301,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6879,6 +7185,7 @@ const LEVELS = [
     },
     {
         id: 302,
+        sourceId: 302,
         name: '15×15',
         chapter: 11,
         par: 0,
@@ -6906,6 +7213,7 @@ const LEVELS = [
     },
     {
         id: 303,
+        sourceId: 303,
         name: '19×12',
         chapter: 11,
         par: 0,
@@ -6930,6 +7238,7 @@ const LEVELS = [
     },
     {
         id: 304,
+        sourceId: 304,
         name: '19×12',
         chapter: 11,
         par: 0,
@@ -6954,6 +7263,7 @@ const LEVELS = [
     },
     {
         id: 305,
+        sourceId: 305,
         name: '19×12',
         chapter: 11,
         par: 0,
@@ -6978,6 +7288,7 @@ const LEVELS = [
     },
     {
         id: 306,
+        sourceId: 306,
         name: '19×12',
         chapter: 11,
         par: 0,
@@ -7002,6 +7313,7 @@ const LEVELS = [
     },
     {
         id: 307,
+        sourceId: 307,
         name: '19×12',
         chapter: 11,
         par: 0,
@@ -7026,6 +7338,7 @@ const LEVELS = [
     },
     {
         id: 308,
+        sourceId: 308,
         name: '19×12',
         chapter: 11,
         par: 0,
@@ -7050,6 +7363,7 @@ const LEVELS = [
     },
     {
         id: 309,
+        sourceId: 309,
         name: '18×13',
         chapter: 12,
         par: 184,
@@ -7075,6 +7389,7 @@ const LEVELS = [
     },
     {
         id: 310,
+        sourceId: 310,
         name: '18×13',
         chapter: 12,
         par: 0,
@@ -7100,6 +7415,7 @@ const LEVELS = [
     },
     {
         id: 311,
+        sourceId: 311,
         name: '18×13',
         chapter: 12,
         par: 0,
@@ -7125,6 +7441,7 @@ const LEVELS = [
     },
     {
         id: 312,
+        sourceId: 312,
         name: '18×13',
         chapter: 12,
         par: 0,
@@ -7150,6 +7467,7 @@ const LEVELS = [
     },
     {
         id: 313,
+        sourceId: 313,
         name: '18×13',
         chapter: 12,
         par: 0,
@@ -7175,6 +7493,7 @@ const LEVELS = [
     },
     {
         id: 314,
+        sourceId: 314,
         name: '18×13',
         chapter: 12,
         par: 0,
@@ -7200,6 +7519,7 @@ const LEVELS = [
     },
     {
         id: 315,
+        sourceId: 315,
         name: '13×18',
         chapter: 12,
         par: 0,
@@ -7230,6 +7550,7 @@ const LEVELS = [
     },
     {
         id: 316,
+        sourceId: 316,
         name: '17×14',
         chapter: 12,
         par: 300,
@@ -7256,6 +7577,7 @@ const LEVELS = [
     },
     {
         id: 317,
+        sourceId: 317,
         name: '17×14',
         chapter: 12,
         par: 0,
@@ -7282,6 +7604,7 @@ const LEVELS = [
     },
     {
         id: 318,
+        sourceId: 318,
         name: '17×14',
         chapter: 12,
         par: 0,
@@ -7308,6 +7631,7 @@ const LEVELS = [
     },
     {
         id: 319,
+        sourceId: 319,
         name: '17×14',
         chapter: 12,
         par: 0,
@@ -7334,6 +7658,7 @@ const LEVELS = [
     },
     {
         id: 320,
+        sourceId: 320,
         name: '17×14',
         chapter: 12,
         par: 0,
@@ -7360,6 +7685,7 @@ const LEVELS = [
     },
     {
         id: 321,
+        sourceId: 321,
         name: '17×14',
         chapter: 12,
         par: 0,
@@ -7386,6 +7712,7 @@ const LEVELS = [
     },
     {
         id: 322,
+        sourceId: 322,
         name: '17×14',
         chapter: 12,
         par: 0,
@@ -7412,6 +7739,7 @@ const LEVELS = [
     },
     {
         id: 323,
+        sourceId: 323,
         name: '17×14',
         chapter: 12,
         par: 0,
@@ -7438,6 +7766,7 @@ const LEVELS = [
     },
     {
         id: 324,
+        sourceId: 324,
         name: '16×15',
         chapter: 12,
         par: 0,
@@ -7465,6 +7794,7 @@ const LEVELS = [
     },
     {
         id: 325,
+        sourceId: 325,
         name: '16×15',
         chapter: 12,
         par: 0,
@@ -7492,6 +7822,7 @@ const LEVELS = [
     },
     {
         id: 326,
+        sourceId: 326,
         name: '30×8',
         chapter: 12,
         par: 143,
@@ -7512,6 +7843,7 @@ const LEVELS = [
     },
     {
         id: 327,
+        sourceId: 327,
         name: '15×16',
         chapter: 12,
         par: 0,
@@ -7540,6 +7872,7 @@ const LEVELS = [
     },
     {
         id: 328,
+        sourceId: 328,
         name: '16×15',
         chapter: 12,
         par: 0,
@@ -7567,6 +7900,7 @@ const LEVELS = [
     },
     {
         id: 329,
+        sourceId: 329,
         name: '15×16',
         chapter: 12,
         par: 0,
@@ -7595,6 +7929,7 @@ const LEVELS = [
     },
     {
         id: 330,
+        sourceId: 330,
         name: '16×15',
         chapter: 12,
         par: 0,
@@ -7622,6 +7957,7 @@ const LEVELS = [
     },
     {
         id: 331,
+        sourceId: 331,
         name: '16×15',
         chapter: 12,
         par: 0,
@@ -7649,6 +7985,7 @@ const LEVELS = [
     },
     {
         id: 332,
+        sourceId: 332,
         name: '15×16',
         chapter: 12,
         par: 0,
@@ -7677,6 +8014,7 @@ const LEVELS = [
     },
     {
         id: 333,
+        sourceId: 333,
         name: '15×16',
         chapter: 12,
         par: 0,
@@ -7705,6 +8043,7 @@ const LEVELS = [
     },
     {
         id: 334,
+        sourceId: 334,
         name: '15×16',
         chapter: 12,
         par: 0,
@@ -7733,6 +8072,7 @@ const LEVELS = [
     },
     {
         id: 335,
+        sourceId: 335,
         name: '16×15',
         chapter: 12,
         par: 0,
@@ -7760,6 +8100,7 @@ const LEVELS = [
     },
     {
         id: 336,
+        sourceId: 336,
         name: '16×15',
         chapter: 12,
         par: 0,
@@ -7787,6 +8128,7 @@ const LEVELS = [
     },
     {
         id: 337,
+        sourceId: 337,
         name: '15×16',
         chapter: 13,
         par: 0,
@@ -7815,6 +8157,7 @@ const LEVELS = [
     },
     {
         id: 338,
+        sourceId: 338,
         name: '15×16',
         chapter: 13,
         par: 0,
@@ -7843,6 +8186,7 @@ const LEVELS = [
     },
     {
         id: 339,
+        sourceId: 339,
         name: '16×15',
         chapter: 13,
         par: 0,
@@ -7870,6 +8214,7 @@ const LEVELS = [
     },
     {
         id: 340,
+        sourceId: 340,
         name: '16×15',
         chapter: 13,
         par: 0,
@@ -7897,6 +8242,7 @@ const LEVELS = [
     },
     {
         id: 341,
+        sourceId: 341,
         name: '16×15',
         chapter: 13,
         par: 0,
@@ -7924,6 +8270,7 @@ const LEVELS = [
     },
     {
         id: 342,
+        sourceId: 342,
         name: '16×15',
         chapter: 13,
         par: 0,
@@ -7951,6 +8298,7 @@ const LEVELS = [
     },
     {
         id: 343,
+        sourceId: 343,
         name: '16×15',
         chapter: 13,
         par: 0,
@@ -7978,6 +8326,7 @@ const LEVELS = [
     },
     {
         id: 344,
+        sourceId: 344,
         name: '22×11',
         chapter: 13,
         par: 0,
@@ -8001,6 +8350,7 @@ const LEVELS = [
     },
     {
         id: 345,
+        sourceId: 345,
         name: '19×13',
         chapter: 13,
         par: 0,
@@ -8026,6 +8376,7 @@ const LEVELS = [
     },
     {
         id: 346,
+        sourceId: 346,
         name: '13×19',
         chapter: 13,
         par: 0,
@@ -8057,6 +8408,7 @@ const LEVELS = [
     },
     {
         id: 347,
+        sourceId: 347,
         name: '19×13',
         chapter: 13,
         par: 0,
@@ -8082,6 +8434,7 @@ const LEVELS = [
     },
     {
         id: 348,
+        sourceId: 348,
         name: '18×14',
         chapter: 13,
         par: 0,
@@ -8108,6 +8461,7 @@ const LEVELS = [
     },
     {
         id: 349,
+        sourceId: 349,
         name: '18×14',
         chapter: 13,
         par: 0,
@@ -8134,6 +8488,7 @@ const LEVELS = [
     },
     {
         id: 350,
+        sourceId: 350,
         name: '17×15',
         chapter: 13,
         par: 0,
@@ -8161,6 +8516,7 @@ const LEVELS = [
     },
     {
         id: 351,
+        sourceId: 351,
         name: '17×15',
         chapter: 13,
         par: 0,
@@ -8188,6 +8544,7 @@ const LEVELS = [
     },
     {
         id: 352,
+        sourceId: 352,
         name: '17×15',
         chapter: 13,
         par: 0,
@@ -8215,6 +8572,7 @@ const LEVELS = [
     },
     {
         id: 353,
+        sourceId: 353,
         name: '17×15',
         chapter: 13,
         par: 0,
@@ -8242,6 +8600,7 @@ const LEVELS = [
     },
     {
         id: 354,
+        sourceId: 354,
         name: '17×15',
         chapter: 13,
         par: 0,
@@ -8269,6 +8628,7 @@ const LEVELS = [
     },
     {
         id: 355,
+        sourceId: 355,
         name: '15×17',
         chapter: 13,
         par: 0,
@@ -8298,6 +8658,7 @@ const LEVELS = [
     },
     {
         id: 356,
+        sourceId: 356,
         name: '17×15',
         chapter: 13,
         par: 0,
@@ -8325,6 +8686,7 @@ const LEVELS = [
     },
     {
         id: 357,
+        sourceId: 357,
         name: '15×17',
         chapter: 13,
         par: 0,
@@ -8354,6 +8716,7 @@ const LEVELS = [
     },
     {
         id: 358,
+        sourceId: 358,
         name: '15×17',
         chapter: 13,
         par: 0,
@@ -8383,6 +8746,7 @@ const LEVELS = [
     },
     {
         id: 359,
+        sourceId: 359,
         name: '17×15',
         chapter: 13,
         par: 0,
@@ -8410,6 +8774,7 @@ const LEVELS = [
     },
     {
         id: 360,
+        sourceId: 360,
         name: '17×15',
         chapter: 13,
         par: 0,
@@ -8437,6 +8802,7 @@ const LEVELS = [
     },
     {
         id: 361,
+        sourceId: 361,
         name: '20×13',
         chapter: 13,
         par: 0,
@@ -8462,6 +8828,7 @@ const LEVELS = [
     },
     {
         id: 362,
+        sourceId: 362,
         name: '20×13',
         chapter: 13,
         par: 0,
@@ -8487,6 +8854,7 @@ const LEVELS = [
     },
     {
         id: 363,
+        sourceId: 363,
         name: '22×12',
         chapter: 13,
         par: 212,
@@ -8511,6 +8879,7 @@ const LEVELS = [
     },
     {
         id: 364,
+        sourceId: 364,
         name: '22×12',
         chapter: 13,
         par: 0,
@@ -8535,6 +8904,7 @@ const LEVELS = [
     },
     {
         id: 365,
+        sourceId: 365,
         name: '24×11',
         chapter: 14,
         par: 0,
@@ -8558,6 +8928,7 @@ const LEVELS = [
     },
     {
         id: 366,
+        sourceId: 366,
         name: '24×11',
         chapter: 14,
         par: 0,
@@ -8581,6 +8952,7 @@ const LEVELS = [
     },
     {
         id: 367,
+        sourceId: 367,
         name: '19×14',
         chapter: 14,
         par: 243,
@@ -8607,6 +8979,7 @@ const LEVELS = [
     },
     {
         id: 368,
+        sourceId: 368,
         name: '19×14',
         chapter: 14,
         par: 0,
@@ -8633,6 +9006,7 @@ const LEVELS = [
     },
     {
         id: 369,
+        sourceId: 369,
         name: '19×14',
         chapter: 14,
         par: 0,
@@ -8659,6 +9033,7 @@ const LEVELS = [
     },
     {
         id: 370,
+        sourceId: 370,
         name: '19×14',
         chapter: 14,
         par: 0,
@@ -8685,6 +9060,7 @@ const LEVELS = [
     },
     {
         id: 371,
+        sourceId: 371,
         name: '18×15',
         chapter: 14,
         par: 81,
@@ -8712,6 +9088,7 @@ const LEVELS = [
     },
     {
         id: 372,
+        sourceId: 372,
         name: '18×15',
         chapter: 14,
         par: 0,
@@ -8739,6 +9116,7 @@ const LEVELS = [
     },
     {
         id: 373,
+        sourceId: 373,
         name: '18×15',
         chapter: 14,
         par: 229,
@@ -8766,6 +9144,7 @@ const LEVELS = [
     },
     {
         id: 374,
+        sourceId: 374,
         name: '18×15',
         chapter: 14,
         par: 0,
@@ -8793,6 +9172,7 @@ const LEVELS = [
     },
     {
         id: 375,
+        sourceId: 375,
         name: '18×15',
         chapter: 14,
         par: 0,
@@ -8820,6 +9200,7 @@ const LEVELS = [
     },
     {
         id: 376,
+        sourceId: 376,
         name: '18×15',
         chapter: 14,
         par: 0,
@@ -8847,6 +9228,7 @@ const LEVELS = [
     },
     {
         id: 377,
+        sourceId: 377,
         name: '18×15',
         chapter: 14,
         par: 0,
@@ -8874,6 +9256,7 @@ const LEVELS = [
     },
     {
         id: 378,
+        sourceId: 378,
         name: '18×15',
         chapter: 14,
         par: 0,
@@ -8901,6 +9284,7 @@ const LEVELS = [
     },
     {
         id: 379,
+        sourceId: 379,
         name: '16×17',
         chapter: 14,
         par: 0,
@@ -8930,6 +9314,7 @@ const LEVELS = [
     },
     {
         id: 380,
+        sourceId: 380,
         name: '17×16',
         chapter: 14,
         par: 0,
@@ -8958,6 +9343,7 @@ const LEVELS = [
     },
     {
         id: 381,
+        sourceId: 381,
         name: '16×17',
         chapter: 14,
         par: 0,
@@ -8987,6 +9373,7 @@ const LEVELS = [
     },
     {
         id: 382,
+        sourceId: 382,
         name: '16×17',
         chapter: 14,
         par: 0,
@@ -9016,6 +9403,7 @@ const LEVELS = [
     },
     {
         id: 383,
+        sourceId: 383,
         name: '17×16',
         chapter: 14,
         par: 0,
@@ -9044,6 +9432,7 @@ const LEVELS = [
     },
     {
         id: 384,
+        sourceId: 384,
         name: '17×16',
         chapter: 14,
         par: 0,
@@ -9072,6 +9461,7 @@ const LEVELS = [
     },
     {
         id: 385,
+        sourceId: 385,
         name: '17×16',
         chapter: 14,
         par: 0,
@@ -9100,6 +9490,7 @@ const LEVELS = [
     },
     {
         id: 386,
+        sourceId: 386,
         name: '17×16',
         chapter: 14,
         par: 0,
@@ -9128,6 +9519,7 @@ const LEVELS = [
     },
     {
         id: 387,
+        sourceId: 387,
         name: '16×17',
         chapter: 14,
         par: 0,
@@ -9157,6 +9549,7 @@ const LEVELS = [
     },
     {
         id: 388,
+        sourceId: 388,
         name: '17×16',
         chapter: 14,
         par: 0,
@@ -9185,6 +9578,7 @@ const LEVELS = [
     },
     {
         id: 389,
+        sourceId: 389,
         name: '16×17',
         chapter: 14,
         par: 0,
@@ -9214,6 +9608,7 @@ const LEVELS = [
     },
     {
         id: 390,
+        sourceId: 390,
         name: '17×16',
         chapter: 14,
         par: 0,
@@ -9242,6 +9637,7 @@ const LEVELS = [
     },
     {
         id: 391,
+        sourceId: 391,
         name: '17×16',
         chapter: 14,
         par: 0,
@@ -9270,6 +9666,7 @@ const LEVELS = [
     },
     {
         id: 392,
+        sourceId: 392,
         name: '16×17',
         chapter: 14,
         par: 0,
@@ -9299,6 +9696,7 @@ const LEVELS = [
     },
     {
         id: 393,
+        sourceId: 393,
         name: '21×13',
         chapter: 15,
         par: 0,
@@ -9324,6 +9722,7 @@ const LEVELS = [
     },
     {
         id: 394,
+        sourceId: 394,
         name: '31×9',
         chapter: 15,
         par: 0,
@@ -9345,6 +9744,7 @@ const LEVELS = [
     },
     {
         id: 395,
+        sourceId: 395,
         name: '20×14',
         chapter: 15,
         par: 210,
@@ -9371,6 +9771,7 @@ const LEVELS = [
     },
     {
         id: 396,
+        sourceId: 396,
         name: '20×14',
         chapter: 15,
         par: 0,
@@ -9397,6 +9798,7 @@ const LEVELS = [
     },
     {
         id: 397,
+        sourceId: 397,
         name: '14×20',
         chapter: 15,
         par: 0,
@@ -9429,6 +9831,7 @@ const LEVELS = [
     },
     {
         id: 398,
+        sourceId: 398,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9456,6 +9859,7 @@ const LEVELS = [
     },
     {
         id: 399,
+        sourceId: 399,
         name: '19×15',
         chapter: 15,
         par: 312,
@@ -9483,6 +9887,7 @@ const LEVELS = [
     },
     {
         id: 400,
+        sourceId: 400,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9510,6 +9915,7 @@ const LEVELS = [
     },
     {
         id: 401,
+        sourceId: 401,
         name: '19×15',
         chapter: 15,
         par: 229,
@@ -9537,6 +9943,7 @@ const LEVELS = [
     },
     {
         id: 402,
+        sourceId: 402,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9564,6 +9971,7 @@ const LEVELS = [
     },
     {
         id: 403,
+        sourceId: 403,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9591,6 +9999,7 @@ const LEVELS = [
     },
     {
         id: 404,
+        sourceId: 404,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9618,6 +10027,7 @@ const LEVELS = [
     },
     {
         id: 405,
+        sourceId: 405,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9645,6 +10055,7 @@ const LEVELS = [
     },
     {
         id: 406,
+        sourceId: 406,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9672,6 +10083,7 @@ const LEVELS = [
     },
     {
         id: 407,
+        sourceId: 407,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9699,6 +10111,7 @@ const LEVELS = [
     },
     {
         id: 408,
+        sourceId: 408,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9726,6 +10139,7 @@ const LEVELS = [
     },
     {
         id: 409,
+        sourceId: 409,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9753,6 +10167,7 @@ const LEVELS = [
     },
     {
         id: 410,
+        sourceId: 410,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9780,6 +10195,7 @@ const LEVELS = [
     },
     {
         id: 411,
+        sourceId: 411,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9807,6 +10223,7 @@ const LEVELS = [
     },
     {
         id: 412,
+        sourceId: 412,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9834,6 +10251,7 @@ const LEVELS = [
     },
     {
         id: 413,
+        sourceId: 413,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9861,6 +10279,7 @@ const LEVELS = [
     },
     {
         id: 414,
+        sourceId: 414,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9888,6 +10307,7 @@ const LEVELS = [
     },
     {
         id: 415,
+        sourceId: 415,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9915,6 +10335,7 @@ const LEVELS = [
     },
     {
         id: 416,
+        sourceId: 416,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9942,6 +10363,7 @@ const LEVELS = [
     },
     {
         id: 417,
+        sourceId: 417,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9969,6 +10391,7 @@ const LEVELS = [
     },
     {
         id: 418,
+        sourceId: 418,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -9996,6 +10419,7 @@ const LEVELS = [
     },
     {
         id: 419,
+        sourceId: 419,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -10023,6 +10447,7 @@ const LEVELS = [
     },
     {
         id: 420,
+        sourceId: 420,
         name: '19×15',
         chapter: 15,
         par: 0,
@@ -10050,6 +10475,7 @@ const LEVELS = [
     },
     {
         id: 421,
+        sourceId: 421,
         name: '19×15',
         chapter: 16,
         par: 0,
@@ -10077,6 +10503,7 @@ const LEVELS = [
     },
     {
         id: 422,
+        sourceId: 422,
         name: '19×15',
         chapter: 16,
         par: 0,
@@ -10104,6 +10531,7 @@ const LEVELS = [
     },
     {
         id: 423,
+        sourceId: 423,
         name: '19×15',
         chapter: 16,
         par: 0,
@@ -10131,6 +10559,7 @@ const LEVELS = [
     },
     {
         id: 424,
+        sourceId: 424,
         name: '19×15',
         chapter: 16,
         par: 0,
@@ -10158,6 +10587,7 @@ const LEVELS = [
     },
     {
         id: 425,
+        sourceId: 425,
         name: '19×15',
         chapter: 16,
         par: 0,
@@ -10185,6 +10615,7 @@ const LEVELS = [
     },
     {
         id: 426,
+        sourceId: 426,
         name: '22×13',
         chapter: 16,
         par: 0,
@@ -10210,6 +10641,7 @@ const LEVELS = [
     },
     {
         id: 427,
+        sourceId: 427,
         name: '22×13',
         chapter: 16,
         par: 0,
@@ -10235,6 +10667,7 @@ const LEVELS = [
     },
     {
         id: 428,
+        sourceId: 428,
         name: '18×16',
         chapter: 16,
         par: 175,
@@ -10263,6 +10696,7 @@ const LEVELS = [
     },
     {
         id: 429,
+        sourceId: 429,
         name: '18×16',
         chapter: 16,
         par: 0,
@@ -10291,6 +10725,7 @@ const LEVELS = [
     },
     {
         id: 430,
+        sourceId: 430,
         name: '18×16',
         chapter: 16,
         par: 0,
@@ -10319,6 +10754,7 @@ const LEVELS = [
     },
     {
         id: 431,
+        sourceId: 431,
         name: '18×16',
         chapter: 16,
         par: 0,
@@ -10347,6 +10783,7 @@ const LEVELS = [
     },
     {
         id: 432,
+        sourceId: 432,
         name: '18×16',
         chapter: 16,
         par: 0,
@@ -10375,6 +10812,7 @@ const LEVELS = [
     },
     {
         id: 433,
+        sourceId: 433,
         name: '16×18',
         chapter: 16,
         par: 118,
@@ -10405,6 +10843,7 @@ const LEVELS = [
     },
     {
         id: 434,
+        sourceId: 434,
         name: '24×12',
         chapter: 16,
         par: 0,
@@ -10429,6 +10868,7 @@ const LEVELS = [
     },
     {
         id: 435,
+        sourceId: 435,
         name: '18×16',
         chapter: 16,
         par: 0,
@@ -10457,6 +10897,7 @@ const LEVELS = [
     },
     {
         id: 436,
+        sourceId: 436,
         name: '18×16',
         chapter: 16,
         par: 0,
@@ -10485,6 +10926,7 @@ const LEVELS = [
     },
     {
         id: 437,
+        sourceId: 437,
         name: '18×16',
         chapter: 16,
         par: 0,
@@ -10513,6 +10955,7 @@ const LEVELS = [
     },
     {
         id: 438,
+        sourceId: 438,
         name: '18×16',
         chapter: 16,
         par: 0,
@@ -10541,6 +10984,7 @@ const LEVELS = [
     },
     {
         id: 439,
+        sourceId: 439,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10570,6 +11014,7 @@ const LEVELS = [
     },
     {
         id: 440,
+        sourceId: 440,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10599,6 +11044,7 @@ const LEVELS = [
     },
     {
         id: 441,
+        sourceId: 441,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10628,6 +11074,7 @@ const LEVELS = [
     },
     {
         id: 442,
+        sourceId: 442,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10657,6 +11104,7 @@ const LEVELS = [
     },
     {
         id: 443,
+        sourceId: 443,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10686,6 +11134,7 @@ const LEVELS = [
     },
     {
         id: 444,
+        sourceId: 444,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10715,6 +11164,7 @@ const LEVELS = [
     },
     {
         id: 445,
+        sourceId: 445,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10744,6 +11194,7 @@ const LEVELS = [
     },
     {
         id: 446,
+        sourceId: 446,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10773,6 +11224,7 @@ const LEVELS = [
     },
     {
         id: 447,
+        sourceId: 447,
         name: '17×17',
         chapter: 16,
         par: 0,
@@ -10802,6 +11254,7 @@ const LEVELS = [
     },
     {
         id: 448,
+        sourceId: 448,
         name: '21×14',
         chapter: 16,
         par: 0,
@@ -10828,6 +11281,7 @@ const LEVELS = [
     },
     {
         id: 449,
+        sourceId: 449,
         name: '33×9',
         chapter: 17,
         par: 152,
@@ -10849,6 +11303,7 @@ const LEVELS = [
     },
     {
         id: 450,
+        sourceId: 450,
         name: '23×13',
         chapter: 17,
         par: 0,
@@ -10874,6 +11329,7 @@ const LEVELS = [
     },
     {
         id: 451,
+        sourceId: 451,
         name: '20×15',
         chapter: 17,
         par: 0,
@@ -10901,6 +11357,7 @@ const LEVELS = [
     },
     {
         id: 452,
+        sourceId: 452,
         name: '19×16',
         chapter: 17,
         par: 323,
@@ -10929,6 +11386,7 @@ const LEVELS = [
     },
     {
         id: 453,
+        sourceId: 453,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -10957,6 +11415,7 @@ const LEVELS = [
     },
     {
         id: 454,
+        sourceId: 454,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -10985,6 +11444,7 @@ const LEVELS = [
     },
     {
         id: 455,
+        sourceId: 455,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11013,6 +11473,7 @@ const LEVELS = [
     },
     {
         id: 456,
+        sourceId: 456,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11041,6 +11502,7 @@ const LEVELS = [
     },
     {
         id: 457,
+        sourceId: 457,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11069,6 +11531,7 @@ const LEVELS = [
     },
     {
         id: 458,
+        sourceId: 458,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11097,6 +11560,7 @@ const LEVELS = [
     },
     {
         id: 459,
+        sourceId: 459,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11125,6 +11589,7 @@ const LEVELS = [
     },
     {
         id: 460,
+        sourceId: 460,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11153,6 +11618,7 @@ const LEVELS = [
     },
     {
         id: 461,
+        sourceId: 461,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11181,6 +11647,7 @@ const LEVELS = [
     },
     {
         id: 462,
+        sourceId: 462,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11209,6 +11676,7 @@ const LEVELS = [
     },
     {
         id: 463,
+        sourceId: 463,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11237,6 +11705,7 @@ const LEVELS = [
     },
     {
         id: 464,
+        sourceId: 464,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11265,6 +11734,7 @@ const LEVELS = [
     },
     {
         id: 465,
+        sourceId: 465,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11293,6 +11763,7 @@ const LEVELS = [
     },
     {
         id: 466,
+        sourceId: 466,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11321,6 +11792,7 @@ const LEVELS = [
     },
     {
         id: 467,
+        sourceId: 467,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11349,6 +11821,7 @@ const LEVELS = [
     },
     {
         id: 468,
+        sourceId: 468,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11377,6 +11850,7 @@ const LEVELS = [
     },
     {
         id: 469,
+        sourceId: 469,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11405,6 +11879,7 @@ const LEVELS = [
     },
     {
         id: 470,
+        sourceId: 470,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11433,6 +11908,7 @@ const LEVELS = [
     },
     {
         id: 471,
+        sourceId: 471,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11461,6 +11937,7 @@ const LEVELS = [
     },
     {
         id: 472,
+        sourceId: 472,
         name: '19×16',
         chapter: 17,
         par: 0,
@@ -11489,6 +11966,7 @@ const LEVELS = [
     },
     {
         id: 473,
+        sourceId: 473,
         name: '18×17',
         chapter: 17,
         par: 238,
@@ -11518,6 +11996,7 @@ const LEVELS = [
     },
     {
         id: 474,
+        sourceId: 474,
         name: '18×17',
         chapter: 17,
         par: 0,
@@ -11547,6 +12026,7 @@ const LEVELS = [
     },
     {
         id: 475,
+        sourceId: 475,
         name: '18×17',
         chapter: 17,
         par: 0,
@@ -11576,6 +12056,7 @@ const LEVELS = [
     },
     {
         id: 476,
+        sourceId: 476,
         name: '18×17',
         chapter: 17,
         par: 0,
@@ -11605,6 +12086,7 @@ const LEVELS = [
     },
     {
         id: 477,
+        sourceId: 477,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11634,6 +12116,7 @@ const LEVELS = [
     },
     {
         id: 478,
+        sourceId: 478,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11663,6 +12146,7 @@ const LEVELS = [
     },
     {
         id: 479,
+        sourceId: 479,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11692,6 +12176,7 @@ const LEVELS = [
     },
     {
         id: 480,
+        sourceId: 480,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11721,6 +12206,7 @@ const LEVELS = [
     },
     {
         id: 481,
+        sourceId: 481,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11750,6 +12236,7 @@ const LEVELS = [
     },
     {
         id: 482,
+        sourceId: 482,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11779,6 +12266,7 @@ const LEVELS = [
     },
     {
         id: 483,
+        sourceId: 483,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11808,6 +12296,7 @@ const LEVELS = [
     },
     {
         id: 484,
+        sourceId: 484,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11837,6 +12326,7 @@ const LEVELS = [
     },
     {
         id: 485,
+        sourceId: 485,
         name: '17×18',
         chapter: 18,
         par: 0,
@@ -11867,6 +12357,7 @@ const LEVELS = [
     },
     {
         id: 486,
+        sourceId: 486,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11896,6 +12387,7 @@ const LEVELS = [
     },
     {
         id: 487,
+        sourceId: 487,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11925,6 +12417,7 @@ const LEVELS = [
     },
     {
         id: 488,
+        sourceId: 488,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11954,6 +12447,7 @@ const LEVELS = [
     },
     {
         id: 489,
+        sourceId: 489,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -11983,6 +12477,7 @@ const LEVELS = [
     },
     {
         id: 490,
+        sourceId: 490,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -12012,6 +12507,7 @@ const LEVELS = [
     },
     {
         id: 491,
+        sourceId: 491,
         name: '18×17',
         chapter: 18,
         par: 0,
@@ -12041,6 +12537,7 @@ const LEVELS = [
     },
     {
         id: 492,
+        sourceId: 492,
         name: '21×15',
         chapter: 18,
         par: 0,
@@ -12068,6 +12565,7 @@ const LEVELS = [
     },
     {
         id: 493,
+        sourceId: 493,
         name: '20×16',
         chapter: 18,
         par: 0,
@@ -12096,6 +12594,7 @@ const LEVELS = [
     },
     {
         id: 494,
+        sourceId: 494,
         name: '20×16',
         chapter: 18,
         par: 0,
@@ -12124,6 +12623,7 @@ const LEVELS = [
     },
     {
         id: 495,
+        sourceId: 495,
         name: '23×14',
         chapter: 18,
         par: 403,
@@ -12150,6 +12650,7 @@ const LEVELS = [
     },
     {
         id: 496,
+        sourceId: 496,
         name: '19×17',
         chapter: 18,
         par: 268,
@@ -12179,6 +12680,7 @@ const LEVELS = [
     },
     {
         id: 497,
+        sourceId: 497,
         name: '19×17',
         chapter: 18,
         par: 0,
@@ -12208,6 +12710,7 @@ const LEVELS = [
     },
     {
         id: 498,
+        sourceId: 498,
         name: '19×17',
         chapter: 18,
         par: 0,
@@ -12237,6 +12740,7 @@ const LEVELS = [
     },
     {
         id: 499,
+        sourceId: 499,
         name: '19×17',
         chapter: 18,
         par: 0,
@@ -12266,6 +12770,7 @@ const LEVELS = [
     },
     {
         id: 500,
+        sourceId: 500,
         name: '19×17',
         chapter: 18,
         par: 0,
@@ -12295,6 +12800,7 @@ const LEVELS = [
     },
     {
         id: 501,
+        sourceId: 501,
         name: '19×17',
         chapter: 18,
         par: 236,
@@ -12324,6 +12830,7 @@ const LEVELS = [
     },
     {
         id: 502,
+        sourceId: 502,
         name: '19×17',
         chapter: 18,
         par: 0,
@@ -12353,6 +12860,7 @@ const LEVELS = [
     },
     {
         id: 503,
+        sourceId: 503,
         name: '19×17',
         chapter: 18,
         par: 0,
@@ -12382,6 +12890,7 @@ const LEVELS = [
     },
     {
         id: 504,
+        sourceId: 504,
         name: '19×17',
         chapter: 18,
         par: 0,
@@ -12411,6 +12920,7 @@ const LEVELS = [
     },
     {
         id: 505,
+        sourceId: 505,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12440,6 +12950,7 @@ const LEVELS = [
     },
     {
         id: 506,
+        sourceId: 506,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12469,6 +12980,7 @@ const LEVELS = [
     },
     {
         id: 507,
+        sourceId: 507,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12498,6 +13010,7 @@ const LEVELS = [
     },
     {
         id: 508,
+        sourceId: 508,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12527,6 +13040,7 @@ const LEVELS = [
     },
     {
         id: 509,
+        sourceId: 509,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12556,6 +13070,7 @@ const LEVELS = [
     },
     {
         id: 510,
+        sourceId: 510,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12585,6 +13100,7 @@ const LEVELS = [
     },
     {
         id: 511,
+        sourceId: 511,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12614,6 +13130,7 @@ const LEVELS = [
     },
     {
         id: 512,
+        sourceId: 512,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12643,6 +13160,7 @@ const LEVELS = [
     },
     {
         id: 513,
+        sourceId: 513,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12672,6 +13190,7 @@ const LEVELS = [
     },
     {
         id: 514,
+        sourceId: 514,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12701,6 +13220,7 @@ const LEVELS = [
     },
     {
         id: 515,
+        sourceId: 515,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12730,6 +13250,7 @@ const LEVELS = [
     },
     {
         id: 516,
+        sourceId: 516,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12759,6 +13280,7 @@ const LEVELS = [
     },
     {
         id: 517,
+        sourceId: 517,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12788,6 +13310,7 @@ const LEVELS = [
     },
     {
         id: 518,
+        sourceId: 518,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12817,6 +13340,7 @@ const LEVELS = [
     },
     {
         id: 519,
+        sourceId: 519,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12846,6 +13370,7 @@ const LEVELS = [
     },
     {
         id: 520,
+        sourceId: 520,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12875,6 +13400,7 @@ const LEVELS = [
     },
     {
         id: 521,
+        sourceId: 521,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12904,6 +13430,7 @@ const LEVELS = [
     },
     {
         id: 522,
+        sourceId: 522,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12933,6 +13460,7 @@ const LEVELS = [
     },
     {
         id: 523,
+        sourceId: 523,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12962,6 +13490,7 @@ const LEVELS = [
     },
     {
         id: 524,
+        sourceId: 524,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -12991,6 +13520,7 @@ const LEVELS = [
     },
     {
         id: 525,
+        sourceId: 525,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -13020,6 +13550,7 @@ const LEVELS = [
     },
     {
         id: 526,
+        sourceId: 526,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -13049,6 +13580,7 @@ const LEVELS = [
     },
     {
         id: 527,
+        sourceId: 527,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -13078,6 +13610,7 @@ const LEVELS = [
     },
     {
         id: 528,
+        sourceId: 528,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -13107,6 +13640,7 @@ const LEVELS = [
     },
     {
         id: 529,
+        sourceId: 529,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -13136,6 +13670,7 @@ const LEVELS = [
     },
     {
         id: 530,
+        sourceId: 530,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -13165,6 +13700,7 @@ const LEVELS = [
     },
     {
         id: 531,
+        sourceId: 531,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -13194,6 +13730,7 @@ const LEVELS = [
     },
     {
         id: 532,
+        sourceId: 532,
         name: '19×17',
         chapter: 19,
         par: 0,
@@ -13223,6 +13760,7 @@ const LEVELS = [
     },
     {
         id: 533,
+        sourceId: 533,
         name: '19×17',
         chapter: 20,
         par: 0,
@@ -13252,6 +13790,7 @@ const LEVELS = [
     },
     {
         id: 534,
+        sourceId: 534,
         name: '19×17',
         chapter: 20,
         par: 0,
@@ -13281,6 +13820,7 @@ const LEVELS = [
     },
     {
         id: 535,
+        sourceId: 535,
         name: '19×17',
         chapter: 20,
         par: 0,
@@ -13310,6 +13850,7 @@ const LEVELS = [
     },
     {
         id: 536,
+        sourceId: 536,
         name: '19×17',
         chapter: 20,
         par: 0,
@@ -13339,6 +13880,7 @@ const LEVELS = [
     },
     {
         id: 537,
+        sourceId: 537,
         name: '19×17',
         chapter: 20,
         par: 0,
@@ -13368,6 +13910,7 @@ const LEVELS = [
     },
     {
         id: 538,
+        sourceId: 538,
         name: '19×17',
         chapter: 20,
         par: 0,
@@ -13397,6 +13940,7 @@ const LEVELS = [
     },
     {
         id: 539,
+        sourceId: 539,
         name: '19×17',
         chapter: 20,
         par: 0,
@@ -13426,6 +13970,7 @@ const LEVELS = [
     },
     {
         id: 540,
+        sourceId: 540,
         name: '18×18',
         chapter: 20,
         par: 120,
@@ -13456,6 +14001,7 @@ const LEVELS = [
     },
     {
         id: 541,
+        sourceId: 541,
         name: '22×15',
         chapter: 20,
         par: 0,
@@ -13483,6 +14029,7 @@ const LEVELS = [
     },
     {
         id: 542,
+        sourceId: 542,
         name: '24×14',
         chapter: 20,
         par: 0,
@@ -13509,6 +14056,7 @@ const LEVELS = [
     },
     {
         id: 543,
+        sourceId: 543,
         name: '21×16',
         chapter: 20,
         par: 0,
@@ -13537,6 +14085,7 @@ const LEVELS = [
     },
     {
         id: 544,
+        sourceId: 544,
         name: '24×14',
         chapter: 20,
         par: 0,
@@ -13563,6 +14112,7 @@ const LEVELS = [
     },
     {
         id: 545,
+        sourceId: 545,
         name: '19×18',
         chapter: 20,
         par: 120,
@@ -13593,6 +14143,7 @@ const LEVELS = [
     },
     {
         id: 546,
+        sourceId: 546,
         name: '18×19',
         chapter: 20,
         par: 0,
@@ -13624,6 +14175,7 @@ const LEVELS = [
     },
     {
         id: 547,
+        sourceId: 547,
         name: '19×18',
         chapter: 20,
         par: 0,
@@ -13654,6 +14206,7 @@ const LEVELS = [
     },
     {
         id: 548,
+        sourceId: 548,
         name: '19×18',
         chapter: 20,
         par: 0,
@@ -13684,6 +14237,7 @@ const LEVELS = [
     },
     {
         id: 549,
+        sourceId: 549,
         name: '18×19',
         chapter: 20,
         par: 0,
@@ -13715,6 +14269,7 @@ const LEVELS = [
     },
     {
         id: 550,
+        sourceId: 550,
         name: '25×14',
         chapter: 20,
         par: 0,
@@ -13741,6 +14296,7 @@ const LEVELS = [
     },
     {
         id: 551,
+        sourceId: 551,
         name: '27×13',
         chapter: 20,
         par: 0,
@@ -13766,6 +14322,7 @@ const LEVELS = [
     },
     {
         id: 552,
+        sourceId: 552,
         name: '21×17',
         chapter: 20,
         par: 498,
@@ -13795,6 +14352,7 @@ const LEVELS = [
     },
     {
         id: 553,
+        sourceId: 553,
         name: '21×17',
         chapter: 20,
         par: 0,
@@ -13824,6 +14382,7 @@ const LEVELS = [
     },
     {
         id: 554,
+        sourceId: 554,
         name: '21×17',
         chapter: 20,
         par: 0,
@@ -13853,6 +14412,7 @@ const LEVELS = [
     },
     {
         id: 555,
+        sourceId: 555,
         name: '21×17',
         chapter: 20,
         par: 0,
@@ -13882,6 +14442,7 @@ const LEVELS = [
     },
     {
         id: 556,
+        sourceId: 556,
         name: '28×13',
         chapter: 20,
         par: 0,
@@ -13907,6 +14468,7 @@ const LEVELS = [
     },
     {
         id: 557,
+        sourceId: 557,
         name: '26×14',
         chapter: 20,
         par: 0,
@@ -13933,6 +14495,7 @@ const LEVELS = [
     },
     {
         id: 558,
+        sourceId: 558,
         name: '28×13',
         chapter: 20,
         par: 0,
@@ -13958,6 +14521,7 @@ const LEVELS = [
     },
     {
         id: 559,
+        sourceId: 559,
         name: '26×14',
         chapter: 20,
         par: 0,
@@ -13984,6 +14548,7 @@ const LEVELS = [
     },
     {
         id: 560,
+        sourceId: 560,
         name: '23×16',
         chapter: 20,
         par: 0,
@@ -14012,6 +14577,7 @@ const LEVELS = [
     },
     {
         id: 561,
+        sourceId: 561,
         name: '23×16',
         chapter: 21,
         par: 0,
@@ -14040,6 +14606,7 @@ const LEVELS = [
     },
     {
         id: 562,
+        sourceId: 562,
         name: '22×17',
         chapter: 21,
         par: 0,
@@ -14069,6 +14636,7 @@ const LEVELS = [
     },
     {
         id: 563,
+        sourceId: 563,
         name: '25×15',
         chapter: 21,
         par: 0,
@@ -14096,6 +14664,7 @@ const LEVELS = [
     },
     {
         id: 564,
+        sourceId: 564,
         name: '21×18',
         chapter: 21,
         par: 178,
@@ -14126,6 +14695,7 @@ const LEVELS = [
     },
     {
         id: 565,
+        sourceId: 565,
         name: '21×18',
         chapter: 21,
         par: 382,
@@ -14156,6 +14726,7 @@ const LEVELS = [
     },
     {
         id: 566,
+        sourceId: 566,
         name: '21×18',
         chapter: 21,
         par: 158,
@@ -14186,6 +14757,7 @@ const LEVELS = [
     },
     {
         id: 567,
+        sourceId: 567,
         name: '21×18',
         chapter: 21,
         par: 460,
@@ -14216,6 +14788,7 @@ const LEVELS = [
     },
     {
         id: 568,
+        sourceId: 568,
         name: '21×18',
         chapter: 21,
         par: 290,
@@ -14246,6 +14819,7 @@ const LEVELS = [
     },
     {
         id: 569,
+        sourceId: 569,
         name: '18×21',
         chapter: 21,
         par: 0,
@@ -14279,6 +14853,7 @@ const LEVELS = [
     },
     {
         id: 570,
+        sourceId: 570,
         name: '21×18',
         chapter: 21,
         par: 0,
@@ -14309,6 +14884,7 @@ const LEVELS = [
     },
     {
         id: 571,
+        sourceId: 571,
         name: '20×19',
         chapter: 21,
         par: 0,
@@ -14340,6 +14916,7 @@ const LEVELS = [
     },
     {
         id: 572,
+        sourceId: 572,
         name: '26×15',
         chapter: 21,
         par: 0,
@@ -14367,6 +14944,7 @@ const LEVELS = [
     },
     {
         id: 573,
+        sourceId: 573,
         name: '23×17',
         chapter: 21,
         par: 0,
@@ -14396,6 +14974,7 @@ const LEVELS = [
     },
     {
         id: 574,
+        sourceId: 574,
         name: '23×17',
         chapter: 21,
         par: 0,
@@ -14425,6 +15004,7 @@ const LEVELS = [
     },
     {
         id: 575,
+        sourceId: 575,
         name: '28×14',
         chapter: 21,
         par: 69,
@@ -14451,6 +15031,7 @@ const LEVELS = [
     },
     {
         id: 576,
+        sourceId: 576,
         name: '22×18',
         chapter: 21,
         par: 0,
@@ -14481,6 +15062,7 @@ const LEVELS = [
     },
     {
         id: 577,
+        sourceId: 577,
         name: '21×19',
         chapter: 21,
         par: 0,
@@ -14512,6 +15094,7 @@ const LEVELS = [
     },
     {
         id: 578,
+        sourceId: 578,
         name: '25×16',
         chapter: 21,
         par: 0,
@@ -14540,6 +15123,7 @@ const LEVELS = [
     },
     {
         id: 579,
+        sourceId: 579,
         name: '20×20',
         chapter: 21,
         par: 0,
@@ -14572,6 +15156,7 @@ const LEVELS = [
     },
     {
         id: 580,
+        sourceId: 580,
         name: '31×13',
         chapter: 21,
         par: 0,
@@ -14597,6 +15182,7 @@ const LEVELS = [
     },
     {
         id: 581,
+        sourceId: 581,
         name: '27×15',
         chapter: 21,
         par: 0,
@@ -14624,6 +15210,7 @@ const LEVELS = [
     },
     {
         id: 582,
+        sourceId: 582,
         name: '27×15',
         chapter: 21,
         par: 0,
@@ -14651,6 +15238,7 @@ const LEVELS = [
     },
     {
         id: 583,
+        sourceId: 583,
         name: '27×15',
         chapter: 21,
         par: 0,
@@ -14678,6 +15266,7 @@ const LEVELS = [
     },
     {
         id: 584,
+        sourceId: 584,
         name: '27×15',
         chapter: 21,
         par: 0,
@@ -14705,6 +15294,7 @@ const LEVELS = [
     },
     {
         id: 585,
+        sourceId: 585,
         name: '29×14',
         chapter: 21,
         par: 0,
@@ -14731,6 +15321,7 @@ const LEVELS = [
     },
     {
         id: 586,
+        sourceId: 586,
         name: '24×17',
         chapter: 21,
         par: 0,
@@ -14760,6 +15351,7 @@ const LEVELS = [
     },
     {
         id: 587,
+        sourceId: 587,
         name: '24×17',
         chapter: 21,
         par: 0,
@@ -14789,6 +15381,7 @@ const LEVELS = [
     },
     {
         id: 588,
+        sourceId: 588,
         name: '23×18',
         chapter: 21,
         par: 0,
@@ -14819,6 +15412,7 @@ const LEVELS = [
     },
     {
         id: 589,
+        sourceId: 589,
         name: '23×18',
         chapter: 22,
         par: 0,
@@ -14849,6 +15443,7 @@ const LEVELS = [
     },
     {
         id: 590,
+        sourceId: 590,
         name: '21×20',
         chapter: 22,
         par: 0,
@@ -14881,6 +15476,7 @@ const LEVELS = [
     },
     {
         id: 591,
+        sourceId: 591,
         name: '27×16',
         chapter: 22,
         par: 0,
@@ -14909,6 +15505,7 @@ const LEVELS = [
     },
     {
         id: 592,
+        sourceId: 592,
         name: '27×16',
         chapter: 22,
         par: 0,
@@ -14937,6 +15534,7 @@ const LEVELS = [
     },
     {
         id: 593,
+        sourceId: 593,
         name: '27×16',
         chapter: 22,
         par: 0,
@@ -14965,6 +15563,7 @@ const LEVELS = [
     },
     {
         id: 594,
+        sourceId: 594,
         name: '27×16',
         chapter: 22,
         par: 0,
@@ -14993,6 +15592,7 @@ const LEVELS = [
     },
     {
         id: 595,
+        sourceId: 595,
         name: '29×15',
         chapter: 22,
         par: 0,
@@ -15020,6 +15620,7 @@ const LEVELS = [
     },
     {
         id: 596,
+        sourceId: 596,
         name: '29×15',
         chapter: 22,
         par: 0,
@@ -15047,6 +15648,7 @@ const LEVELS = [
     },
     {
         id: 597,
+        sourceId: 597,
         name: '22×20',
         chapter: 22,
         par: 0,
@@ -15079,6 +15681,7 @@ const LEVELS = [
     },
     {
         id: 598,
+        sourceId: 598,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15112,6 +15715,7 @@ const LEVELS = [
     },
     {
         id: 599,
+        sourceId: 599,
         name: '21×21',
         chapter: 22,
         par: 166,
@@ -15145,6 +15749,7 @@ const LEVELS = [
     },
     {
         id: 600,
+        sourceId: 600,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15178,6 +15783,7 @@ const LEVELS = [
     },
     {
         id: 601,
+        sourceId: 601,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15211,6 +15817,7 @@ const LEVELS = [
     },
     {
         id: 602,
+        sourceId: 602,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15244,6 +15851,7 @@ const LEVELS = [
     },
     {
         id: 603,
+        sourceId: 603,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15277,6 +15885,7 @@ const LEVELS = [
     },
     {
         id: 604,
+        sourceId: 604,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15310,6 +15919,7 @@ const LEVELS = [
     },
     {
         id: 605,
+        sourceId: 605,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15343,6 +15953,7 @@ const LEVELS = [
     },
     {
         id: 606,
+        sourceId: 606,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15376,6 +15987,7 @@ const LEVELS = [
     },
     {
         id: 607,
+        sourceId: 607,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15409,6 +16021,7 @@ const LEVELS = [
     },
     {
         id: 608,
+        sourceId: 608,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15442,6 +16055,7 @@ const LEVELS = [
     },
     {
         id: 609,
+        sourceId: 609,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15475,6 +16089,7 @@ const LEVELS = [
     },
     {
         id: 610,
+        sourceId: 610,
         name: '21×21',
         chapter: 22,
         par: 0,
@@ -15508,6 +16123,7 @@ const LEVELS = [
     },
     {
         id: 611,
+        sourceId: 611,
         name: '28×16',
         chapter: 22,
         par: 0,
@@ -15536,6 +16152,7 @@ const LEVELS = [
     },
     {
         id: 612,
+        sourceId: 612,
         name: '30×15',
         chapter: 22,
         par: 0,
@@ -15563,6 +16180,7 @@ const LEVELS = [
     },
     {
         id: 613,
+        sourceId: 613,
         name: '30×15',
         chapter: 22,
         par: 0,
@@ -15590,6 +16208,7 @@ const LEVELS = [
     },
     {
         id: 614,
+        sourceId: 614,
         name: '27×17',
         chapter: 22,
         par: 0,
@@ -15619,6 +16238,7 @@ const LEVELS = [
     },
     {
         id: 615,
+        sourceId: 615,
         name: '27×17',
         chapter: 22,
         par: 0,
@@ -15648,6 +16268,7 @@ const LEVELS = [
     },
     {
         id: 616,
+        sourceId: 616,
         name: '23×20',
         chapter: 22,
         par: 0,
@@ -15680,6 +16301,7 @@ const LEVELS = [
     },
     {
         id: 617,
+        sourceId: 617,
         name: '26×18',
         chapter: 23,
         par: 0,
@@ -15710,6 +16332,7 @@ const LEVELS = [
     },
     {
         id: 618,
+        sourceId: 618,
         name: '25×19',
         chapter: 23,
         par: 0,
@@ -15741,6 +16364,7 @@ const LEVELS = [
     },
     {
         id: 619,
+        sourceId: 619,
         name: '23×21',
         chapter: 23,
         par: 0,
@@ -15774,6 +16398,7 @@ const LEVELS = [
     },
     {
         id: 620,
+        sourceId: 620,
         name: '27×18',
         chapter: 23,
         par: 0,
@@ -15804,6 +16429,7 @@ const LEVELS = [
     },
     {
         id: 621,
+        sourceId: 621,
         name: '29×17',
         chapter: 23,
         par: 429,
@@ -15833,6 +16459,7 @@ const LEVELS = [
     },
     {
         id: 622,
+        sourceId: 622,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -15862,6 +16489,7 @@ const LEVELS = [
     },
     {
         id: 623,
+        sourceId: 623,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -15891,6 +16519,7 @@ const LEVELS = [
     },
     {
         id: 624,
+        sourceId: 624,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -15920,6 +16549,7 @@ const LEVELS = [
     },
     {
         id: 625,
+        sourceId: 625,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -15949,6 +16579,7 @@ const LEVELS = [
     },
     {
         id: 626,
+        sourceId: 626,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -15978,6 +16609,7 @@ const LEVELS = [
     },
     {
         id: 627,
+        sourceId: 627,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -16007,6 +16639,7 @@ const LEVELS = [
     },
     {
         id: 628,
+        sourceId: 628,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -16036,6 +16669,7 @@ const LEVELS = [
     },
     {
         id: 629,
+        sourceId: 629,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -16065,6 +16699,7 @@ const LEVELS = [
     },
     {
         id: 630,
+        sourceId: 630,
         name: '29×17',
         chapter: 23,
         par: 0,
@@ -16094,6 +16729,7 @@ const LEVELS = [
     },
     {
         id: 631,
+        sourceId: 631,
         name: '28×18',
         chapter: 23,
         par: 0,
@@ -16124,6 +16760,7 @@ const LEVELS = [
     },
     {
         id: 632,
+        sourceId: 632,
         name: '30×17',
         chapter: 23,
         par: 282,
@@ -16153,6 +16790,7 @@ const LEVELS = [
     },
     {
         id: 633,
+        sourceId: 633,
         name: '30×17',
         chapter: 23,
         par: 0,
@@ -16182,6 +16820,7 @@ const LEVELS = [
     },
     {
         id: 634,
+        sourceId: 634,
         name: '29×18',
         chapter: 23,
         par: 0,
@@ -16212,6 +16851,7 @@ const LEVELS = [
     },
     {
         id: 635,
+        sourceId: 635,
         name: '30×18',
         chapter: 23,
         par: 0,
@@ -16242,6 +16882,7 @@ const LEVELS = [
     },
     {
         id: 636,
+        sourceId: 636,
         name: '27×20',
         chapter: 23,
         par: 0,
@@ -16274,6 +16915,7 @@ const LEVELS = [
     },
     {
         id: 637,
+        sourceId: 637,
         name: '30×18',
         chapter: 23,
         par: 0,
@@ -16304,6 +16946,7 @@ const LEVELS = [
     },
     {
         id: 638,
+        sourceId: 638,
         name: '30×18',
         chapter: 23,
         par: 0,
@@ -16334,6 +16977,7 @@ const LEVELS = [
     },
     {
         id: 639,
+        sourceId: 639,
         name: '28×20',
         chapter: 23,
         par: 0,
@@ -16366,6 +17010,7 @@ const LEVELS = [
     },
     {
         id: 640,
+        sourceId: 640,
         name: '29×20',
         chapter: 23,
         par: 0,
@@ -16398,6 +17043,7 @@ const LEVELS = [
     },
     {
         id: 641,
+        sourceId: 641,
         name: '30×21',
         chapter: 23,
         par: 80,
@@ -16431,6 +17077,7 @@ const LEVELS = [
     },
     {
         id: 642,
+        sourceId: 642,
         name: '30×21',
         chapter: 23,
         par: 0,
@@ -16464,6 +17111,7 @@ const LEVELS = [
     },
     {
         id: 643,
+        sourceId: 643,
         name: '30×21',
         chapter: 23,
         par: 0,
@@ -16497,6 +17145,7 @@ const LEVELS = [
     },
     {
         id: 644,
+        sourceId: 644,
         name: '28×24',
         chapter: 23,
         par: 0,
@@ -16533,6 +17182,7 @@ const LEVELS = [
     },
     {
         id: 645,
+        sourceId: 645,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16566,6 +17216,7 @@ const LEVELS = [
     },
     {
         id: 646,
+        sourceId: 646,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16599,6 +17250,7 @@ const LEVELS = [
     },
     {
         id: 647,
+        sourceId: 647,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16632,6 +17284,7 @@ const LEVELS = [
     },
     {
         id: 648,
+        sourceId: 648,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16665,6 +17318,7 @@ const LEVELS = [
     },
     {
         id: 649,
+        sourceId: 649,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16698,6 +17352,7 @@ const LEVELS = [
     },
     {
         id: 650,
+        sourceId: 650,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16731,6 +17386,7 @@ const LEVELS = [
     },
     {
         id: 651,
+        sourceId: 651,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16764,6 +17420,7 @@ const LEVELS = [
     },
     {
         id: 652,
+        sourceId: 652,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16797,6 +17454,7 @@ const LEVELS = [
     },
     {
         id: 653,
+        sourceId: 653,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16830,6 +17488,7 @@ const LEVELS = [
     },
     {
         id: 654,
+        sourceId: 654,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16863,6 +17522,7 @@ const LEVELS = [
     },
     {
         id: 655,
+        sourceId: 655,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16896,6 +17556,7 @@ const LEVELS = [
     },
     {
         id: 656,
+        sourceId: 656,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16929,6 +17590,7 @@ const LEVELS = [
     },
     {
         id: 657,
+        sourceId: 657,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16962,6 +17624,7 @@ const LEVELS = [
     },
     {
         id: 658,
+        sourceId: 658,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -16995,6 +17658,7 @@ const LEVELS = [
     },
     {
         id: 659,
+        sourceId: 659,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -17028,6 +17692,7 @@ const LEVELS = [
     },
     {
         id: 660,
+        sourceId: 660,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -17061,6 +17726,7 @@ const LEVELS = [
     },
     {
         id: 661,
+        sourceId: 661,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -17094,6 +17760,7 @@ const LEVELS = [
     },
     {
         id: 662,
+        sourceId: 662,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -17127,6 +17794,7 @@ const LEVELS = [
     },
     {
         id: 663,
+        sourceId: 663,
         name: '33×21',
         chapter: 24,
         par: 0,
@@ -17160,6 +17828,7 @@ const LEVELS = [
     },
     {
         id: 664,
+        sourceId: 664,
         name: '33×25',
         chapter: 24,
         par: 0,
@@ -17197,6 +17866,7 @@ const LEVELS = [
     },
     {
         id: 665,
+        sourceId: 665,
         name: '33×25',
         chapter: 24,
         par: 0,
@@ -17263,4 +17933,15 @@ function getChapter(chapterId) {
     return CHAPTERS[0];
 }
 
-export { CHAPTERS, LEVELS, LEVEL_COUNT, getLevel, getChapter };
+/** 按原始关卡号反查（校验脚本要用它把 prod 的新编号映射回求解报告） */
+function getLevelBySourceId(sourceId) {
+    const index = Number(sourceId);
+    for (let i = 0; i < LEVELS.length; i += 1) {
+        if (LEVELS[i].sourceId === index) {
+            return LEVELS[i];
+        }
+    }
+    return null;
+}
+
+export { PROFILE, CHAPTERS, LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };

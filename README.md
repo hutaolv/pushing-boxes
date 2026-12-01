@@ -3,11 +3,29 @@
 经典推箱子：只能推不能拉、一次只能推一个箱子、不能把箱子推进死角（除非那是目标点）。
 
 **关卡严格取自 [gallery.selfboot.cn 的推箱子关卡集](https://gallery.selfboot.cn/zh/games/sokoban/more)**，
-地图、顺序、分页都与原站一致：原站 24 页 × 每页 28 关，共 **665 关**，本项目全量导入，分 24 辑。
+地图、顺序、分页都与原站一致：原站 24 页 × 每页 28 关，共 **665 关**，全部导入到测试版；
+生产版只放出其中能算出步数的 **190 关**。
 
-> 关卡步数说明：190 关能算出步数（176 关精确最优 + 14 关参考解），其余 475 关因为箱子太多
-> （原站后段动辄几十上百个箱子）算不出最优，界面上 BEST 显示 `—`、不参与评级，但**依然可以正常通关**。
-> 详见下文「关卡来源」。
+> 关卡步数说明：665 关里有 190 关能算出步数（176 关精确最优 + 14 关参考解），其余 475 关因为箱子太多
+> （后段动辄几十上百个箱子）算不出最优，没有可比步数，评级和称号都无从判断——这 475 关只存在于测试版。
+> 详见下文「两套环境」。
+
+## 两套环境（生产 / 测试）
+
+同一份代码产出两套包，差别只在关卡集：
+
+| | 生产版 | 测试版 |
+|---|---|---|
+| 关卡数 | **190 关**（只有能算出步数的） | **665 关**（全量） |
+| 编号 | 重新编号 1~190，共 7 辑 | 原始顺序 1~665，共 24 辑 |
+| 解锁规则 | 必须按顺序通关 | 全部开放，`TEST MODE` 角标 |
+| 存档 key | `sokoban:progress:v4:prod` | `sokoban:progress:v4:test` |
+| 编译产物 | 约 220KB | 约 428KB |
+
+两套关卡集编号语义不同（生产版第 5 关在测试版里可能是第 7 关），所以**存档也必须分开**，
+否则同一台手机上先装测试版再装生产版，进度会张冠李戴。
+
+切换靠构建命令，见下文「开发」「发布」。
 
 ## 目录说明
 
@@ -30,7 +48,9 @@ tools/lib/               # 关卡装配、地图求解等被脚本复用的小�
 
 ```bash
 npm install
-npm run dev:mp-weixin    # 监听编译，产物在 dist/dev/mp-weixin
+npm run dev:mp-weixin        # 生产版：190 关，必须按顺序通关
+npm run dev:mp-weixin:test   # 测试版：665 关，全部开放
+npm run dev:mp-weixin:open   # 生产版 190 关，但全部开放（验收生产关卡用）
 ```
 
 然后用微信开发者工具「导入项目」，目录选**编译产物目录**：
@@ -60,47 +80,74 @@ node tools/set-appid.cjs    # 把 AppID 写进 dist/*/mp-weixin/project.config.j
 ## 发布 / 真机预览
 
 ```bash
-npm run build:mp-weixin
+npm run build:mp-weixin         # 生产版：只含 190 关，必须按顺序通关
+npm run build:mp-weixin:test    # 测试版：全量 665 关，全部开放
+npm run build:mp-weixin:open    # 生产版 190 关，全部开放（真机验收用，不可上传）
 node tools/set-appid.cjs
 ```
 
 真机预览和上传时，在开发者工具里打开（或切换到）`dist/build/mp-weixin`——那是压缩后的发布版代码。
+三次构建产物路径相同，**后构建的会覆盖前一次**，上传前确认一下当前是哪个组合
+（页面顶部有没有 `TEST MODE` 角标是最直观的判断：有角标就说明关卡顺序校验是关的）。
 
 ## 配置开关
 
-所有影响玩法的开关都集中在 `src/utils/app-config.js`，改一处即可切换行为，不用翻页面。判定入口 `isLevelLocked()`。
+影响玩法的开关集中在 `src/utils/app-config.js`，判定入口 `isLevelLocked()`。
+
+**数据范围**（190 关 / 665 关）和**解锁策略**（按顺序 / 全部开放）是两个独立维度，
+可以自由组合，分别由 `APP_PROFILE` 和 `APP_UNLOCK` 决定：
+
+| 组合 | 数据 | 解锁 | 用途 |
+|---|---|---|---|
+| `npm run build:mp-weixin` | 190 关 | 按顺序 | 正式发布 |
+| `npm run build:mp-weixin:test` | 665 关 | 全部开放 | 验收全部关卡 |
+| `npm run build:mp-weixin:open` | 190 关 | 全部开放 | 验收生产版关卡，不用从头推 |
+
+不显式指定解锁策略时，默认跟随数据 profile：`prod → strict`、`test → open`。
 
 ```js
-const APP_CONFIG = {
-    // true  = 正式玩法，必须通关前一关才能解锁下一关（默认）
-    // false = 测试模式，全部关卡直接可玩，方便验收后面导入的关卡
-    strictUnlock: true,
-};
+// strictUnlock 的取值优先级（见 app-config.js 注释）：
+// 1. 构建时传了 --open / --strict → 以它为准
+// 2. 没传 → PROFILE === 'prod'（生产锁顺序，测试全开放）
+strictUnlock: UNLOCK_MODE === 'strict' ? true : UNLOCK_MODE === 'open' ? false : PROFILE === 'prod',
 ```
 
-改成 `strictUnlock: false` 后重新编译，选关页会顶出 `TEST MODE · 关卡顺序校验已关闭` 角标，
-所有关卡都可点；首页「继续」按钮也会自动跳到第一个还没通关的关卡。
+`APP_UNLOCK` 由 `vite.config.js` 的 `define` 在编译时替换成字符串常量注入代码——小程序运行时
+读不到 `process.env`，所以解锁策略只能在构建期确定，切换要重新编译。
+测试模式下选关页会顶出 `TEST MODE · 关卡顺序校验已关闭` 角标，所有关卡都可点；
+首页「继续」按钮也会自动跳到第一个还没通关的关卡。
+
 判定逻辑统一走 `isLevelLocked(levelId, progress.unlocked)`，选关页和对局页都用它，
 所以对局页也无法通过改 URL / 分享卡片跳过未解锁关卡。
 
 ## 关键文件
 
-- `src/utils/app-config.js` 全局配置开关（关卡解锁策略）
+- `src/utils/app-config.js` 全局配置开关（关卡解锁策略，默认值由构建 profile 决定）
 - `src/utils/game-engine.js` 游戏引擎（移动 / 推箱 / 撤销 / 重玩 / 死角检测）
-- `src/utils/level-data.js` 665 关数据（24 辑，取自 gallery 原站全部 24 页）；每关带 `par`、`parKind`（`exact` 最优 / `ref` 参考解 / `none` 未算出）、`boxes`、`goals`
-- `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`）
+- `src/utils/level-data.prod.js` 生产版数据：**190 关 / 7 辑**，由 `import-classic.js --profile=prod` 生成
+- `src/utils/level-data.test.js` 测试版数据：**665 关 / 24 辑**，由 `import-classic.js --profile=test` 生成
+- `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`，key 按 profile 分开）
 - `src/utils/honors.js` 荣誉称号判定
 - `src/pages/{index,levels,game,honors}` 首页 / 选关 / 对局 / 称号
 - `src/App.vue` 全局主题与四种棋盘贴图（`.tile-wall` / `.tile-floor` / `.tile-crate` / `.tile-goal`）
+
+页面统一 `import { LEVELS } from '@level-data'`，这个别名在 `vite.config.js` 里按 `APP_PROFILE`
+指向上面两份文件之一。没被指向的那份不会被任何模块引用，所以不会进包——这是生产包小 200KB 的原因。
+每关都带 `par`、`parKind`（`exact` 最优 / `ref` 参考解 / `none` 未算出）、`boxes`、`goals`，
+以及记录原始关卡号的 `sourceId`（生产版重编号后靠它回溯）。
 
 ## 开发期脚本（`tools/`，不参与打包）
 
 ```bash
 node tools/full-scan.js               # 求解全部 665 关（8 线程），写 tools/data/solve-report.json
 node tools/full-scan.js --resume --exact=8000   # 只重算上次失败的关卡，加大预算续跑
-node tools/import-classic.js          # 读求解报告 + 原始数据，写回 src/utils/level-data.js
-node tools/import-classic.js --dry    # 只打印统计，不写文件
-node tools/verify-play.mjs            # 用真实引擎回放解法，抽查 15 关（加 all 跑全量）
+node tools/import-classic.js --profile=prod   # 写生产版数据（190 关，重编号）
+node tools/import-classic.js --profile=test   # 写测试版数据（665 关）
+node tools/import-classic.js --profile=prod --dry   # 只打印统计，不写文件
+node tools/verify-play.mjs            # 用真实引擎回放两份数据的全部解法
+node tools/verify-play.mjs prod       # 只校验生产版
+node tools/uni-profile.js test build  # 带 profile 调 uni（npm script 内部就是它）
+node tools/uni-profile.js prod build --open   # 生产数据 + 全部开放（同 build:mp-weixin:open）
 node tools/gen-brick.cjs              # 重新生成砖墙贴图（brick-tile.png / brick-tile.txt）
 node tools/set-appid.cjs              # 把本机 AppID 写进产物配置（见上文）
 
@@ -175,8 +222,10 @@ itemsPerPage = itemsPerRow * rowsPerPage;
 1. `node tools/full-scan.js --workers=16` 多线程求解（16 核机器约 12 分钟），结果写 `tools/data/solve-report.json`；
    想给算不出的关卡加时，用 `--resume --max-boxes=8 --exact=30000`（只重跑箱数 ≤ 8 的失败关），
    或 `--only=319,400` 精确点名补跑某几关；
-2. `node tools/import-classic.js` 读报告 + 原始数据，转字符画、按 28 关一辑切分，写回 `src/utils/level-data.js`；
-3. `node tools/verify-play.mjs all` 用**真实游戏引擎**回放每条解法，确认能通关且步数等于 `par`。
+2. `node tools/import-classic.js --profile=prod` / `--profile=test` 读报告 + 原始数据，
+   转字符画、按 28 关一辑切分，分别写 `level-data.prod.js` / `level-data.test.js`；
+   生产版在这一步过滤掉 `parKind = none` 的关卡并重新编号；
+3. `node tools/verify-play.mjs` 用**真实游戏引擎**回放每条解法，确认能通关且步数等于 `par`。
 
 原站关卡没有名字，本项目用地图尺寸当关卡名（如 `9×7`），配合卡片上的编号与箱数足够区分。
 

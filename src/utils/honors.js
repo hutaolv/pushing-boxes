@@ -1,4 +1,4 @@
-import { LEVELS } from './level-data';
+import { LEVELS } from '@level-data';
 
 // 能算出步数的关卡数（par > 0）。后段大关卡算不出最优，也就拿不到「最优步数」，
 // 所以「完美主义」这类称号只能按这个基数算比例，按总关数算会永远达不成。

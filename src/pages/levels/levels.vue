@@ -8,7 +8,7 @@
         </view>
 
         <!-- 按章节分组渲染：每组顶部有编号 / 章节名 / 通过数 + 进度条 -->
-        <!-- 665 关 × 每关 4 个节点，一次全渲染会明显卡顿，所以默认只展开当前进度所在的那一辑，点标题切换 -->
+        <!-- 测试版 665 关 × 每关 4 个节点，一次全渲染会明显卡顿，所以默认只展开当前进度所在的那一辑，点标题切换 -->
         <view class="chapter" v-for="sec in sections" :key="sec.id">
             <view class="chapter-head" @tap="toggleChapter(sec)">
                 <view class="chapter-left">
@@ -44,7 +44,8 @@
 </template>
 
 <script>
-import { CHAPTERS, LEVELS, LEVEL_COUNT } from '@/utils/level-data';
+// '@level-data' 由 vite.config.js 的 alias 按构建 profile 指向 prod / test 两份数据之一
+import { CHAPTERS, LEVELS, LEVEL_COUNT } from '@level-data';
 import { loadProgress, getLevelRecord } from '@/utils/progress-store';
 // 关卡是否锁定统一由配置开关决定，页面里不再自己写 level.id > progress.unlocked 这种硬逻辑
 import { isStrictUnlock, isLevelLocked } from '@/utils/app-config';
@@ -67,12 +68,12 @@ export default {
     },
 
     methods: {
-        /** 关卡号补零成三位（001 / 042 / 665）：总量已经上三位数，两位会把 100 显示成 00 */
+        /** 关卡号补零成三位（001 / 042 / 190）：生产 190 关、测试 665 关都够用，两位会把 100 显示成 00 */
         pad(id) {
             return String(id).padStart(3, '0');
         },
 
-        /** 章节号仍是两位：24 辑，两位够用 */
+        /** 章节号仍是两位：测试版最多 24 辑，两位够用 */
         padChapter(id) {
             return ('0' + id).slice(-2);
         },

@@ -28,7 +28,7 @@
 </template>
 
 <script>
-import { LEVEL_COUNT } from '@/utils/level-data';
+import { LEVEL_COUNT } from '@level-data';
 import { loadProgress } from '@/utils/progress-store';
 import { evaluate } from '@/utils/honors';
 
