@@ -128,6 +128,7 @@ strictUnlock: UNLOCK_MODE === 'strict' ? true : UNLOCK_MODE === 'open' ? false :
 - `src/utils/level-data.test.js` 测试版数据：**665 关 / 24 辑**，由 `import-classic.js --profile=test` 生成
 - `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`，key 按 profile 分开）
 - `src/utils/honors.js` 荣誉称号判定
+- `tools/data/level-names.json` 关卡命名表（键是原始关号，两套 profile 共用，见下文「关卡命名」）
 - `src/pages/{index,levels,game,honors}` 首页 / 选关 / 对局 / 称号
 - `src/App.vue` 全局主题与四种棋盘贴图（`.tile-wall` / `.tile-floor` / `.tile-crate` / `.tile-goal`）
 
@@ -227,7 +228,33 @@ itemsPerPage = itemsPerRow * rowsPerPage;
    生产版在这一步过滤掉 `parKind = none` 的关卡并重新编号；
 3. `node tools/verify-play.mjs` 用**真实游戏引擎**回放每条解法，确认能通关且步数等于 `par`。
 
-原站关卡没有名字，本项目用地图尺寸当关卡名（如 `9×7`），配合卡片上的编号与箱数足够区分。
+### 关卡命名
+
+名字存在 `tools/data/level-names.json`，结构是 `{ 原始关号: '名字' }`。**键用原始关号而不是
+生产版关号**：生产版把 190 关重编号成 1..190，同一个数字在两套环境里指向不同地图，只有原始
+关号是稳定标识——用做键，同一张地图在生产版和测试版里名字才会一致。
+
+名字由 `tools/gen-level-names.js` 里的 `NAMES` 数组生成，改名字只改那个数组再重跑：
+
+```bash
+node tools/gen-level-names.js         # 校验并写 level-names.json
+node tools/gen-level-names.js --dry   # 只校验打印
+node tools/import-classic.js --profile=prod   # 重新生成数据才会生效
+node tools/import-classic.js --profile=test
+```
+
+脚本会强制校验三条规则，不合格直接退出（避免悄悄写进坏数据）：
+
+1. **2~4 个汉字**——选关卡片是单行 `nowrap`，27rpx 字号，超过 4 字会被裁掉；
+2. **全局不重复**——重名会让「继续 / 第 N 关」这类入口指代不清；
+3. **数量与生产关卡数一致**——避免漏写或错位。
+
+命名风格按辑分层：第 1 辑是「方寸 / 窄门 / 小院」这类方寸小景，中段变成「回廊 / 田字 /
+九宫」的结构意象，第 6、7 辑进入大地图后转向「野 / 原 / 滩 / 围垣 / 界外」。少数关卡用
+「数字 + 量词」呼应箱子数量（八阵、九宫、十二环、十七仓），既是提示也是记忆点。
+
+测试版后 475 关没有命名，`import-classic.js` 会回退成地图尺寸（如 `12×10`）——
+这些关卡在生产版里不存在，玩家看不到。
 
 ## 视觉风格（经典 Sokoban 复古风）
 

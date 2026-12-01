@@ -39,7 +39,7 @@ const LEVELS = [
     {
         id: 1,
         sourceId: 1,
-        name: '6×7',
+        name: '方寸',
         chapter: 1,
         par: 16,
         parKind: 'exact',
@@ -59,7 +59,7 @@ const LEVELS = [
     {
         id: 2,
         sourceId: 2,
-        name: '6×7',
+        name: '初启',
         chapter: 1,
         par: 33,
         parKind: 'exact',
@@ -79,7 +79,7 @@ const LEVELS = [
     {
         id: 3,
         sourceId: 3,
-        name: '7×6',
+        name: '窄门',
         chapter: 1,
         par: 51,
         parKind: 'exact',
@@ -98,7 +98,7 @@ const LEVELS = [
     {
         id: 4,
         sourceId: 4,
-        name: '7×6',
+        name: '墙角',
         chapter: 1,
         par: 23,
         parKind: 'exact',
@@ -117,7 +117,7 @@ const LEVELS = [
     {
         id: 5,
         sourceId: 5,
-        name: '6×7',
+        name: '小院',
         chapter: 1,
         par: 30,
         parKind: 'exact',
@@ -137,7 +137,7 @@ const LEVELS = [
     {
         id: 6,
         sourceId: 6,
-        name: '7×6',
+        name: '一线',
         chapter: 1,
         par: 17,
         parKind: 'exact',
@@ -156,7 +156,7 @@ const LEVELS = [
     {
         id: 7,
         sourceId: 7,
-        name: '6×7',
+        name: '三叠',
         chapter: 1,
         par: 25,
         parKind: 'exact',
@@ -176,7 +176,7 @@ const LEVELS = [
     {
         id: 8,
         sourceId: 8,
-        name: '6×7',
+        name: '对垒',
         chapter: 1,
         par: 21,
         parKind: 'exact',
@@ -196,7 +196,7 @@ const LEVELS = [
     {
         id: 9,
         sourceId: 9,
-        name: '7×6',
+        name: '门厅',
         chapter: 1,
         par: 20,
         parKind: 'exact',
@@ -215,7 +215,7 @@ const LEVELS = [
     {
         id: 10,
         sourceId: 10,
-        name: '6×7',
+        name: '迂回',
         chapter: 1,
         par: 45,
         parKind: 'exact',
@@ -235,7 +235,7 @@ const LEVELS = [
     {
         id: 11,
         sourceId: 11,
-        name: '8×6',
+        name: '短巷',
         chapter: 1,
         par: 23,
         parKind: 'exact',
@@ -254,7 +254,7 @@ const LEVELS = [
     {
         id: 12,
         sourceId: 12,
-        name: '6×8',
+        name: '四隅',
         chapter: 1,
         par: 26,
         parKind: 'exact',
@@ -275,7 +275,7 @@ const LEVELS = [
     {
         id: 13,
         sourceId: 13,
-        name: '6×8',
+        name: '偏门',
         chapter: 1,
         par: 41,
         parKind: 'exact',
@@ -296,7 +296,7 @@ const LEVELS = [
     {
         id: 14,
         sourceId: 14,
-        name: '8×6',
+        name: '横梁',
         chapter: 1,
         par: 50,
         parKind: 'exact',
@@ -315,7 +315,7 @@ const LEVELS = [
     {
         id: 15,
         sourceId: 15,
-        name: '7×7',
+        name: '孤箱',
         chapter: 1,
         par: 56,
         parKind: 'exact',
@@ -335,7 +335,7 @@ const LEVELS = [
     {
         id: 16,
         sourceId: 16,
-        name: '7×7',
+        name: '双影',
         chapter: 1,
         par: 35,
         parKind: 'exact',
@@ -355,7 +355,7 @@ const LEVELS = [
     {
         id: 17,
         sourceId: 17,
-        name: '7×7',
+        name: '回路',
         chapter: 1,
         par: 35,
         parKind: 'exact',
@@ -375,7 +375,7 @@ const LEVELS = [
     {
         id: 18,
         sourceId: 18,
-        name: '7×7',
+        name: '拐角',
         chapter: 1,
         par: 50,
         parKind: 'exact',
@@ -395,7 +395,7 @@ const LEVELS = [
     {
         id: 19,
         sourceId: 19,
-        name: '7×7',
+        name: '侧门',
         chapter: 1,
         par: 33,
         parKind: 'exact',
@@ -415,7 +415,7 @@ const LEVELS = [
     {
         id: 20,
         sourceId: 20,
-        name: '7×7',
+        name: '四壁',
         chapter: 1,
         par: 37,
         parKind: 'exact',
@@ -435,7 +435,7 @@ const LEVELS = [
     {
         id: 21,
         sourceId: 21,
-        name: '7×7',
+        name: '错位',
         chapter: 1,
         par: 44,
         parKind: 'exact',
@@ -455,7 +455,7 @@ const LEVELS = [
     {
         id: 22,
         sourceId: 22,
-        name: '7×7',
+        name: '并肩',
         chapter: 1,
         par: 29,
         parKind: 'exact',
@@ -475,7 +475,7 @@ const LEVELS = [
     {
         id: 23,
         sourceId: 23,
-        name: '7×7',
+        name: '直道',
         chapter: 1,
         par: 17,
         parKind: 'exact',
@@ -495,7 +495,7 @@ const LEVELS = [
     {
         id: 24,
         sourceId: 24,
-        name: '7×7',
+        name: '微光',
         chapter: 1,
         par: 41,
         parKind: 'exact',
@@ -515,7 +515,7 @@ const LEVELS = [
     {
         id: 25,
         sourceId: 25,
-        name: '9×6',
+        name: '叠箱',
         chapter: 1,
         par: 30,
         parKind: 'exact',
@@ -534,7 +534,7 @@ const LEVELS = [
     {
         id: 26,
         sourceId: 26,
-        name: '6×9',
+        name: '竖井',
         chapter: 1,
         par: 46,
         parKind: 'exact',
@@ -556,7 +556,7 @@ const LEVELS = [
     {
         id: 27,
         sourceId: 27,
-        name: '9×6',
+        name: '双程',
         chapter: 1,
         par: 41,
         parKind: 'exact',
@@ -575,7 +575,7 @@ const LEVELS = [
     {
         id: 28,
         sourceId: 28,
-        name: '11×5',
+        name: '窄台',
         chapter: 1,
         par: 45,
         parKind: 'exact',
@@ -593,7 +593,7 @@ const LEVELS = [
     {
         id: 29,
         sourceId: 29,
-        name: '7×8',
+        name: '起步',
         chapter: 2,
         par: 47,
         parKind: 'exact',
@@ -614,7 +614,7 @@ const LEVELS = [
     {
         id: 30,
         sourceId: 30,
-        name: '8×7',
+        name: '石阶',
         chapter: 2,
         par: 34,
         parKind: 'exact',
@@ -634,7 +634,7 @@ const LEVELS = [
     {
         id: 31,
         sourceId: 31,
-        name: '7×8',
+        name: '双岔',
         chapter: 2,
         par: 37,
         parKind: 'exact',
@@ -655,7 +655,7 @@ const LEVELS = [
     {
         id: 32,
         sourceId: 32,
-        name: '7×8',
+        name: '夹道',
         chapter: 2,
         par: 47,
         parKind: 'exact',
@@ -676,7 +676,7 @@ const LEVELS = [
     {
         id: 33,
         sourceId: 33,
-        name: '8×7',
+        name: '四方',
         chapter: 2,
         par: 25,
         parKind: 'exact',
@@ -696,7 +696,7 @@ const LEVELS = [
     {
         id: 34,
         sourceId: 34,
-        name: '7×8',
+        name: '密箱',
         chapter: 2,
         par: 26,
         parKind: 'ref',
@@ -717,7 +717,7 @@ const LEVELS = [
     {
         id: 35,
         sourceId: 35,
-        name: '10×6',
+        name: '横陈',
         chapter: 2,
         par: 48,
         parKind: 'exact',
@@ -736,7 +736,7 @@ const LEVELS = [
     {
         id: 36,
         sourceId: 36,
-        name: '6×10',
+        name: '长匣',
         chapter: 2,
         par: 77,
         parKind: 'exact',
@@ -759,7 +759,7 @@ const LEVELS = [
     {
         id: 37,
         sourceId: 37,
-        name: '9×7',
+        name: '斜径',
         chapter: 2,
         par: 37,
         parKind: 'exact',
@@ -779,7 +779,7 @@ const LEVELS = [
     {
         id: 38,
         sourceId: 38,
-        name: '7×9',
+        name: '过隙',
         chapter: 2,
         par: 71,
         parKind: 'exact',
@@ -801,7 +801,7 @@ const LEVELS = [
     {
         id: 39,
         sourceId: 39,
-        name: '7×9',
+        name: '折返',
         chapter: 2,
         par: 47,
         parKind: 'exact',
@@ -823,7 +823,7 @@ const LEVELS = [
     {
         id: 40,
         sourceId: 40,
-        name: '7×9',
+        name: '回旋',
         chapter: 2,
         par: 52,
         parKind: 'exact',
@@ -845,7 +845,7 @@ const LEVELS = [
     {
         id: 41,
         sourceId: 41,
-        name: '8×8',
+        name: '错步',
         chapter: 2,
         par: 41,
         parKind: 'exact',
@@ -866,7 +866,7 @@ const LEVELS = [
     {
         id: 42,
         sourceId: 42,
-        name: '8×8',
+        name: '穿巷',
         chapter: 2,
         par: 52,
         parKind: 'exact',
@@ -887,7 +887,7 @@ const LEVELS = [
     {
         id: 43,
         sourceId: 43,
-        name: '8×8',
+        name: '绕行',
         chapter: 2,
         par: 64,
         parKind: 'exact',
@@ -908,7 +908,7 @@ const LEVELS = [
     {
         id: 44,
         sourceId: 44,
-        name: '8×8',
+        name: '长考',
         chapter: 2,
         par: 155,
         parKind: 'exact',
@@ -929,7 +929,7 @@ const LEVELS = [
     {
         id: 45,
         sourceId: 45,
-        name: '8×8',
+        name: '缓坡',
         chapter: 2,
         par: 35,
         parKind: 'exact',
@@ -950,7 +950,7 @@ const LEVELS = [
     {
         id: 46,
         sourceId: 46,
-        name: '8×8',
+        name: '八阵',
         chapter: 2,
         par: 25,
         parKind: 'ref',
@@ -971,7 +971,7 @@ const LEVELS = [
     {
         id: 47,
         sourceId: 47,
-        name: '10×7',
+        name: '六柜',
         chapter: 2,
         par: 114,
         parKind: 'exact',
@@ -991,7 +991,7 @@ const LEVELS = [
     {
         id: 48,
         sourceId: 48,
-        name: '10×7',
+        name: '远程',
         chapter: 2,
         par: 76,
         parKind: 'exact',
@@ -1011,7 +1011,7 @@ const LEVELS = [
     {
         id: 49,
         sourceId: 49,
-        name: '10×7',
+        name: '并列',
         chapter: 2,
         par: 37,
         parKind: 'exact',
@@ -1031,7 +1031,7 @@ const LEVELS = [
     {
         id: 50,
         sourceId: 50,
-        name: '10×7',
+        name: '远道',
         chapter: 2,
         par: 98,
         parKind: 'exact',
@@ -1051,7 +1051,7 @@ const LEVELS = [
     {
         id: 51,
         sourceId: 51,
-        name: '10×7',
+        name: '交叠',
         chapter: 2,
         par: 92,
         parKind: 'exact',
@@ -1071,7 +1071,7 @@ const LEVELS = [
     {
         id: 52,
         sourceId: 52,
-        name: '10×7',
+        name: '横越',
         chapter: 2,
         par: 64,
         parKind: 'exact',
@@ -1091,7 +1091,7 @@ const LEVELS = [
     {
         id: 53,
         sourceId: 53,
-        name: '10×7',
+        name: '五联',
         chapter: 2,
         par: 63,
         parKind: 'exact',
@@ -1111,7 +1111,7 @@ const LEVELS = [
     {
         id: 54,
         sourceId: 54,
-        name: '8×9',
+        name: '竖列',
         chapter: 2,
         par: 60,
         parKind: 'exact',
@@ -1133,7 +1133,7 @@ const LEVELS = [
     {
         id: 55,
         sourceId: 55,
-        name: '9×8',
+        name: '深巷',
         chapter: 2,
         par: 78,
         parKind: 'exact',
@@ -1154,7 +1154,7 @@ const LEVELS = [
     {
         id: 56,
         sourceId: 56,
-        name: '9×8',
+        name: '归途',
         chapter: 2,
         par: 49,
         parKind: 'exact',
@@ -1175,7 +1175,7 @@ const LEVELS = [
     {
         id: 57,
         sourceId: 57,
-        name: '9×8',
+        name: '接续',
         chapter: 3,
         par: 50,
         parKind: 'exact',
@@ -1196,7 +1196,7 @@ const LEVELS = [
     {
         id: 58,
         sourceId: 58,
-        name: '12×6',
+        name: '长廊',
         chapter: 3,
         par: 107,
         parKind: 'exact',
@@ -1215,7 +1215,7 @@ const LEVELS = [
     {
         id: 59,
         sourceId: 59,
-        name: '9×8',
+        name: '三门',
         chapter: 3,
         par: 71,
         parKind: 'exact',
@@ -1236,7 +1236,7 @@ const LEVELS = [
     {
         id: 60,
         sourceId: 60,
-        name: '9×8',
+        name: '窄室',
         chapter: 3,
         par: 83,
         parKind: 'exact',
@@ -1257,7 +1257,7 @@ const LEVELS = [
     {
         id: 61,
         sourceId: 61,
-        name: '9×8',
+        name: '分段',
         chapter: 3,
         par: 105,
         parKind: 'exact',
@@ -1278,7 +1278,7 @@ const LEVELS = [
     {
         id: 62,
         sourceId: 62,
-        name: '9×8',
+        name: '叠廊',
         chapter: 3,
         par: 134,
         parKind: 'exact',
@@ -1299,7 +1299,7 @@ const LEVELS = [
     {
         id: 63,
         sourceId: 63,
-        name: '8×9',
+        name: '七匣',
         chapter: 3,
         par: 34,
         parKind: 'exact',
@@ -1321,7 +1321,7 @@ const LEVELS = [
     {
         id: 64,
         sourceId: 64,
-        name: '15×5',
+        name: '驿栈',
         chapter: 3,
         par: 156,
         parKind: 'exact',
@@ -1339,7 +1339,7 @@ const LEVELS = [
     {
         id: 65,
         sourceId: 65,
-        name: '11×7',
+        name: '双门',
         chapter: 3,
         par: 83,
         parKind: 'exact',
@@ -1359,7 +1359,7 @@ const LEVELS = [
     {
         id: 66,
         sourceId: 66,
-        name: '11×7',
+        name: '深耕',
         chapter: 3,
         par: 189,
         parKind: 'exact',
@@ -1379,7 +1379,7 @@ const LEVELS = [
     {
         id: 67,
         sourceId: 67,
-        name: '11×7',
+        name: '中程',
         chapter: 3,
         par: 135,
         parKind: 'exact',
@@ -1399,7 +1399,7 @@ const LEVELS = [
     {
         id: 68,
         sourceId: 68,
-        name: '13×6',
+        name: '长巷',
         chapter: 3,
         par: 64,
         parKind: 'exact',
@@ -1418,7 +1418,7 @@ const LEVELS = [
     {
         id: 69,
         sourceId: 69,
-        name: '10×8',
+        name: '分道',
         chapter: 3,
         par: 64,
         parKind: 'exact',
@@ -1439,7 +1439,7 @@ const LEVELS = [
     {
         id: 70,
         sourceId: 70,
-        name: '10×8',
+        name: '三径',
         chapter: 3,
         par: 100,
         parKind: 'exact',
@@ -1460,7 +1460,7 @@ const LEVELS = [
     {
         id: 71,
         sourceId: 71,
-        name: '8×10',
+        name: '竖间',
         chapter: 3,
         par: 82,
         parKind: 'exact',
@@ -1483,7 +1483,7 @@ const LEVELS = [
     {
         id: 72,
         sourceId: 72,
-        name: '8×10',
+        name: '上斜',
         chapter: 3,
         par: 102,
         parKind: 'exact',
@@ -1506,7 +1506,7 @@ const LEVELS = [
     {
         id: 73,
         sourceId: 73,
-        name: '10×8',
+        name: '四折',
         chapter: 3,
         par: 155,
         parKind: 'exact',
@@ -1527,7 +1527,7 @@ const LEVELS = [
     {
         id: 74,
         sourceId: 74,
-        name: '8×10',
+        name: '密匣',
         chapter: 3,
         par: 53,
         parKind: 'ref',
@@ -1550,7 +1550,7 @@ const LEVELS = [
     {
         id: 75,
         sourceId: 75,
-        name: '8×10',
+        name: '长路',
         chapter: 3,
         par: 164,
         parKind: 'exact',
@@ -1573,7 +1573,7 @@ const LEVELS = [
     {
         id: 76,
         sourceId: 76,
-        name: '10×8',
+        name: '五节',
         chapter: 3,
         par: 155,
         parKind: 'exact',
@@ -1594,7 +1594,7 @@ const LEVELS = [
     {
         id: 77,
         sourceId: 78,
-        name: '9×9',
+        name: '田字',
         chapter: 3,
         par: 61,
         parKind: 'exact',
@@ -1616,7 +1616,7 @@ const LEVELS = [
     {
         id: 78,
         sourceId: 79,
-        name: '9×9',
+        name: '三折',
         chapter: 3,
         par: 79,
         parKind: 'exact',
@@ -1638,7 +1638,7 @@ const LEVELS = [
     {
         id: 79,
         sourceId: 80,
-        name: '9×9',
+        name: '回廊',
         chapter: 3,
         par: 138,
         parKind: 'exact',
@@ -1660,7 +1660,7 @@ const LEVELS = [
     {
         id: 80,
         sourceId: 81,
-        name: '9×9',
+        name: '交错',
         chapter: 3,
         par: 76,
         parKind: 'exact',
@@ -1682,7 +1682,7 @@ const LEVELS = [
     {
         id: 81,
         sourceId: 85,
-        name: '11×8',
+        name: '联排',
         chapter: 3,
         par: 88,
         parKind: 'exact',
@@ -1703,7 +1703,7 @@ const LEVELS = [
     {
         id: 82,
         sourceId: 86,
-        name: '11×8',
+        name: '五重',
         chapter: 3,
         par: 99,
         parKind: 'exact',
@@ -1724,7 +1724,7 @@ const LEVELS = [
     {
         id: 83,
         sourceId: 87,
-        name: '11×8',
+        name: '细线',
         chapter: 3,
         par: 89,
         parKind: 'exact',
@@ -1745,7 +1745,7 @@ const LEVELS = [
     {
         id: 84,
         sourceId: 88,
-        name: '11×8',
+        name: '曲径',
         chapter: 3,
         par: 125,
         parKind: 'exact',
@@ -1766,7 +1766,7 @@ const LEVELS = [
     {
         id: 85,
         sourceId: 89,
-        name: '11×8',
+        name: '连廊',
         chapter: 4,
         par: 117,
         parKind: 'exact',
@@ -1787,7 +1787,7 @@ const LEVELS = [
     {
         id: 86,
         sourceId: 90,
-        name: '11×8',
+        name: '层进',
         chapter: 4,
         par: 149,
         parKind: 'exact',
@@ -1808,7 +1808,7 @@ const LEVELS = [
     {
         id: 87,
         sourceId: 91,
-        name: '11×8',
+        name: '长垣',
         chapter: 4,
         par: 135,
         parKind: 'exact',
@@ -1829,7 +1829,7 @@ const LEVELS = [
     {
         id: 88,
         sourceId: 92,
-        name: '8×11',
+        name: '九叠',
         chapter: 4,
         par: 56,
         parKind: 'ref',
@@ -1853,7 +1853,7 @@ const LEVELS = [
     {
         id: 89,
         sourceId: 93,
-        name: '10×9',
+        name: '双井',
         chapter: 4,
         par: 85,
         parKind: 'exact',
@@ -1875,7 +1875,7 @@ const LEVELS = [
     {
         id: 90,
         sourceId: 94,
-        name: '9×10',
+        name: '三阶',
         chapter: 4,
         par: 131,
         parKind: 'exact',
@@ -1898,7 +1898,7 @@ const LEVELS = [
     {
         id: 91,
         sourceId: 95,
-        name: '9×10',
+        name: '四阶',
         chapter: 4,
         par: 100,
         parKind: 'exact',
@@ -1921,7 +1921,7 @@ const LEVELS = [
     {
         id: 92,
         sourceId: 96,
-        name: '10×9',
+        name: '偏落',
         chapter: 4,
         par: 95,
         parKind: 'exact',
@@ -1943,7 +1943,7 @@ const LEVELS = [
     {
         id: 93,
         sourceId: 97,
-        name: '9×10',
+        name: '深室',
         chapter: 4,
         par: 149,
         parKind: 'exact',
@@ -1966,7 +1966,7 @@ const LEVELS = [
     {
         id: 94,
         sourceId: 98,
-        name: '10×9',
+        name: '回字',
         chapter: 4,
         par: 146,
         parKind: 'exact',
@@ -1988,7 +1988,7 @@ const LEVELS = [
     {
         id: 95,
         sourceId: 99,
-        name: '10×9',
+        name: '正格',
         chapter: 4,
         par: 106,
         parKind: 'exact',
@@ -2010,7 +2010,7 @@ const LEVELS = [
     {
         id: 96,
         sourceId: 100,
-        name: '10×9',
+        name: '六栈',
         chapter: 4,
         par: 134,
         parKind: 'exact',
@@ -2032,7 +2032,7 @@ const LEVELS = [
     {
         id: 97,
         sourceId: 101,
-        name: '10×9',
+        name: '六叠',
         chapter: 4,
         par: 121,
         parKind: 'exact',
@@ -2054,7 +2054,7 @@ const LEVELS = [
     {
         id: 98,
         sourceId: 102,
-        name: '9×10',
+        name: '落阶',
         chapter: 4,
         par: 138,
         parKind: 'exact',
@@ -2077,7 +2077,7 @@ const LEVELS = [
     {
         id: 99,
         sourceId: 103,
-        name: '10×9',
+        name: '九宫',
         chapter: 4,
         par: 66,
         parKind: 'ref',
@@ -2099,7 +2099,7 @@ const LEVELS = [
     {
         id: 100,
         sourceId: 105,
-        name: '8×12',
+        name: '竖长',
         chapter: 4,
         par: 97,
         parKind: 'exact',
@@ -2124,7 +2124,7 @@ const LEVELS = [
     {
         id: 101,
         sourceId: 106,
-        name: '12×8',
+        name: '横阁',
         chapter: 4,
         par: 82,
         parKind: 'exact',
@@ -2145,7 +2145,7 @@ const LEVELS = [
     {
         id: 102,
         sourceId: 107,
-        name: '12×8',
+        name: '五驿',
         chapter: 4,
         par: 110,
         parKind: 'ref',
@@ -2166,7 +2166,7 @@ const LEVELS = [
     {
         id: 103,
         sourceId: 109,
-        name: '11×9',
+        name: '叠阁',
         chapter: 4,
         par: 104,
         parKind: 'exact',
@@ -2188,7 +2188,7 @@ const LEVELS = [
     {
         id: 104,
         sourceId: 110,
-        name: '9×11',
+        name: '短促',
         chapter: 4,
         par: 38,
         parKind: 'exact',
@@ -2212,7 +2212,7 @@ const LEVELS = [
     {
         id: 105,
         sourceId: 111,
-        name: '11×9',
+        name: '深涉',
         chapter: 4,
         par: 227,
         parKind: 'exact',
@@ -2234,7 +2234,7 @@ const LEVELS = [
     {
         id: 106,
         sourceId: 112,
-        name: '9×11',
+        name: '环室',
         chapter: 4,
         par: 96,
         parKind: 'ref',
@@ -2258,7 +2258,7 @@ const LEVELS = [
     {
         id: 107,
         sourceId: 113,
-        name: '10×10',
+        name: '方厅',
         chapter: 4,
         par: 169,
         parKind: 'exact',
@@ -2281,7 +2281,7 @@ const LEVELS = [
     {
         id: 108,
         sourceId: 114,
-        name: '10×10',
+        name: '十方',
         chapter: 4,
         par: 172,
         parKind: 'exact',
@@ -2304,7 +2304,7 @@ const LEVELS = [
     {
         id: 109,
         sourceId: 115,
-        name: '13×8',
+        name: '曲廊',
         chapter: 4,
         par: 125,
         parKind: 'exact',
@@ -2325,7 +2325,7 @@ const LEVELS = [
     {
         id: 110,
         sourceId: 116,
-        name: '15×7',
+        name: '堤岸',
         chapter: 4,
         par: 197,
         parKind: 'exact',
@@ -2345,7 +2345,7 @@ const LEVELS = [
     {
         id: 111,
         sourceId: 118,
-        name: '10×11',
+        name: '三渡',
         chapter: 4,
         par: 105,
         parKind: 'exact',
@@ -2369,7 +2369,7 @@ const LEVELS = [
     {
         id: 112,
         sourceId: 119,
-        name: '10×11',
+        name: '遥径',
         chapter: 4,
         par: 181,
         parKind: 'exact',
@@ -2393,7 +2393,7 @@ const LEVELS = [
     {
         id: 113,
         sourceId: 120,
-        name: '10×11',
+        name: '连营',
         chapter: 5,
         par: 144,
         parKind: 'ref',
@@ -2417,7 +2417,7 @@ const LEVELS = [
     {
         id: 114,
         sourceId: 121,
-        name: '10×11',
+        name: '四叠',
         chapter: 5,
         par: 131,
         parKind: 'exact',
@@ -2441,7 +2441,7 @@ const LEVELS = [
     {
         id: 115,
         sourceId: 122,
-        name: '10×11',
+        name: '五叠',
         chapter: 5,
         par: 128,
         parKind: 'exact',
@@ -2465,7 +2465,7 @@ const LEVELS = [
     {
         id: 116,
         sourceId: 123,
-        name: '11×10',
+        name: '复廊',
         chapter: 5,
         par: 178,
         parKind: 'exact',
@@ -2488,7 +2488,7 @@ const LEVELS = [
     {
         id: 117,
         sourceId: 124,
-        name: '10×11',
+        name: '五回',
         chapter: 5,
         par: 156,
         parKind: 'exact',
@@ -2512,7 +2512,7 @@ const LEVELS = [
     {
         id: 118,
         sourceId: 125,
-        name: '10×11',
+        name: '六方',
         chapter: 5,
         par: 97,
         parKind: 'exact',
@@ -2536,7 +2536,7 @@ const LEVELS = [
     {
         id: 119,
         sourceId: 130,
-        name: '19×6',
+        name: '长桥',
         chapter: 5,
         par: 101,
         parKind: 'exact',
@@ -2555,7 +2555,7 @@ const LEVELS = [
     {
         id: 120,
         sourceId: 131,
-        name: '13×9',
+        name: '双厅',
         chapter: 5,
         par: 120,
         parKind: 'exact',
@@ -2577,7 +2577,7 @@ const LEVELS = [
     {
         id: 121,
         sourceId: 132,
-        name: '13×9',
+        name: '三厢',
         chapter: 5,
         par: 178,
         parKind: 'exact',
@@ -2599,7 +2599,7 @@ const LEVELS = [
     {
         id: 122,
         sourceId: 133,
-        name: '9×13',
+        name: '五井',
         chapter: 5,
         par: 177,
         parKind: 'exact',
@@ -2625,7 +2625,7 @@ const LEVELS = [
     {
         id: 123,
         sourceId: 134,
-        name: '9×13',
+        name: '短桥',
         chapter: 5,
         par: 45,
         parKind: 'exact',
@@ -2651,7 +2651,7 @@ const LEVELS = [
     {
         id: 124,
         sourceId: 135,
-        name: '12×10',
+        name: '远厅',
         chapter: 5,
         par: 201,
         parKind: 'exact',
@@ -2674,7 +2674,7 @@ const LEVELS = [
     {
         id: 125,
         sourceId: 136,
-        name: '12×10',
+        name: '三驿',
         chapter: 5,
         par: 146,
         parKind: 'exact',
@@ -2697,7 +2697,7 @@ const LEVELS = [
     {
         id: 126,
         sourceId: 137,
-        name: '12×10',
+        name: '遥望',
         chapter: 5,
         par: 244,
         parKind: 'exact',
@@ -2720,7 +2720,7 @@ const LEVELS = [
     {
         id: 127,
         sourceId: 138,
-        name: '10×12',
+        name: '回环',
         chapter: 5,
         par: 94,
         parKind: 'exact',
@@ -2745,7 +2745,7 @@ const LEVELS = [
     {
         id: 128,
         sourceId: 139,
-        name: '12×10',
+        name: '四驿',
         chapter: 5,
         par: 125,
         parKind: 'exact',
@@ -2768,7 +2768,7 @@ const LEVELS = [
     {
         id: 129,
         sourceId: 140,
-        name: '15×8',
+        name: '五台',
         chapter: 5,
         par: 135,
         parKind: 'exact',
@@ -2789,7 +2789,7 @@ const LEVELS = [
     {
         id: 130,
         sourceId: 141,
-        name: '11×11',
+        name: '三环',
         chapter: 5,
         par: 155,
         parKind: 'exact',
@@ -2813,7 +2813,7 @@ const LEVELS = [
     {
         id: 131,
         sourceId: 142,
-        name: '11×11',
+        name: '折还',
         chapter: 5,
         par: 92,
         parKind: 'exact',
@@ -2837,7 +2837,7 @@ const LEVELS = [
     {
         id: 132,
         sourceId: 143,
-        name: '11×11',
+        name: '旋步',
         chapter: 5,
         par: 111,
         parKind: 'exact',
@@ -2861,7 +2861,7 @@ const LEVELS = [
     {
         id: 133,
         sourceId: 144,
-        name: '11×11',
+        name: '短途',
         chapter: 5,
         par: 43,
         parKind: 'exact',
@@ -2885,7 +2885,7 @@ const LEVELS = [
     {
         id: 134,
         sourceId: 147,
-        name: '11×11',
+        name: '盘转',
         chapter: 5,
         par: 183,
         parKind: 'exact',
@@ -2909,7 +2909,7 @@ const LEVELS = [
     {
         id: 135,
         sourceId: 148,
-        name: '11×11',
+        name: '五转',
         chapter: 5,
         par: 125,
         parKind: 'exact',
@@ -2933,7 +2933,7 @@ const LEVELS = [
     {
         id: 136,
         sourceId: 151,
-        name: '11×11',
+        name: '十二环',
         chapter: 5,
         par: 47,
         parKind: 'ref',
@@ -2957,7 +2957,7 @@ const LEVELS = [
     {
         id: 137,
         sourceId: 155,
-        name: '9×14',
+        name: '竖峡',
         chapter: 5,
         par: 69,
         parKind: 'exact',
@@ -2984,7 +2984,7 @@ const LEVELS = [
     {
         id: 138,
         sourceId: 156,
-        name: '14×9',
+        name: '远陌',
         chapter: 5,
         par: 245,
         parKind: 'exact',
@@ -3006,7 +3006,7 @@ const LEVELS = [
     {
         id: 139,
         sourceId: 157,
-        name: '14×9',
+        name: '长阶',
         chapter: 5,
         par: 290,
         parKind: 'exact',
@@ -3028,7 +3028,7 @@ const LEVELS = [
     {
         id: 140,
         sourceId: 161,
-        name: '11×12',
+        name: '叠仓',
         chapter: 5,
         par: 195,
         parKind: 'exact',
@@ -3053,7 +3053,7 @@ const LEVELS = [
     {
         id: 141,
         sourceId: 163,
-        name: '12×11',
+        name: '五阶',
         chapter: 6,
         par: 193,
         parKind: 'exact',
@@ -3077,7 +3077,7 @@ const LEVELS = [
     {
         id: 142,
         sourceId: 167,
-        name: '15×9',
+        name: '远阶',
         chapter: 6,
         par: 233,
         parKind: 'exact',
@@ -3099,7 +3099,7 @@ const LEVELS = [
     {
         id: 143,
         sourceId: 168,
-        name: '9×15',
+        name: '六驿',
         chapter: 6,
         par: 212,
         parKind: 'exact',
@@ -3127,7 +3127,7 @@ const LEVELS = [
     {
         id: 144,
         sourceId: 169,
-        name: '14×10',
+        name: '五仓',
         chapter: 6,
         par: 164,
         parKind: 'exact',
@@ -3150,7 +3150,7 @@ const LEVELS = [
     {
         id: 145,
         sourceId: 172,
-        name: '11×13',
+        name: '八方',
         chapter: 6,
         par: 78,
         parKind: 'ref',
@@ -3176,7 +3176,7 @@ const LEVELS = [
     {
         id: 146,
         sourceId: 180,
-        name: '15×10',
+        name: '三台',
         chapter: 6,
         par: 126,
         parKind: 'exact',
@@ -3199,7 +3199,7 @@ const LEVELS = [
     {
         id: 147,
         sourceId: 182,
-        name: '14×11',
+        name: '五渡',
         chapter: 6,
         par: 206,
         parKind: 'exact',
@@ -3223,7 +3223,7 @@ const LEVELS = [
     {
         id: 148,
         sourceId: 185,
-        name: '16×10',
+        name: '五越',
         chapter: 6,
         par: 269,
         parKind: 'exact',
@@ -3246,7 +3246,7 @@ const LEVELS = [
     {
         id: 149,
         sourceId: 188,
-        name: '9×18',
+        name: '七峡',
         chapter: 6,
         par: 88,
         parKind: 'exact',
@@ -3277,7 +3277,7 @@ const LEVELS = [
     {
         id: 150,
         sourceId: 194,
-        name: '13×13',
+        name: '方城',
         chapter: 6,
         par: 79,
         parKind: 'exact',
@@ -3303,7 +3303,7 @@ const LEVELS = [
     {
         id: 151,
         sourceId: 215,
-        name: '14×13',
+        name: '四台',
         chapter: 6,
         par: 162,
         parKind: 'exact',
@@ -3329,7 +3329,7 @@ const LEVELS = [
     {
         id: 152,
         sourceId: 219,
-        name: '17×11',
+        name: '三越',
         chapter: 6,
         par: 224,
         parKind: 'exact',
@@ -3353,7 +3353,7 @@ const LEVELS = [
     {
         id: 153,
         sourceId: 221,
-        name: '16×12',
+        name: '越岭',
         chapter: 6,
         par: 243,
         parKind: 'exact',
@@ -3378,7 +3378,7 @@ const LEVELS = [
     {
         id: 154,
         sourceId: 242,
-        name: '17×12',
+        name: '窄口',
         chapter: 6,
         par: 79,
         parKind: 'exact',
@@ -3403,7 +3403,7 @@ const LEVELS = [
     {
         id: 155,
         sourceId: 243,
-        name: '17×12',
+        name: '边疆',
         chapter: 6,
         par: 158,
         parKind: 'ref',
@@ -3428,7 +3428,7 @@ const LEVELS = [
     {
         id: 156,
         sourceId: 252,
-        name: '11×19',
+        name: '八厢',
         chapter: 6,
         par: 96,
         parKind: 'exact',
@@ -3460,7 +3460,7 @@ const LEVELS = [
     {
         id: 157,
         sourceId: 266,
-        name: '18×12',
+        name: '五厢',
         chapter: 6,
         par: 119,
         parKind: 'exact',
@@ -3485,7 +3485,7 @@ const LEVELS = [
     {
         id: 158,
         sourceId: 267,
-        name: '18×12',
+        name: '五巡',
         chapter: 6,
         par: 175,
         parKind: 'exact',
@@ -3510,7 +3510,7 @@ const LEVELS = [
     {
         id: 159,
         sourceId: 272,
-        name: '22×10',
+        name: '远途',
         chapter: 6,
         par: 349,
         parKind: 'exact',
@@ -3533,7 +3533,7 @@ const LEVELS = [
     {
         id: 160,
         sourceId: 309,
-        name: '18×13',
+        name: '围垣',
         chapter: 6,
         par: 184,
         parKind: 'exact',
@@ -3559,7 +3559,7 @@ const LEVELS = [
     {
         id: 161,
         sourceId: 316,
-        name: '17×14',
+        name: '六台',
         chapter: 6,
         par: 300,
         parKind: 'exact',
@@ -3586,7 +3586,7 @@ const LEVELS = [
     {
         id: 162,
         sourceId: 326,
-        name: '30×8',
+        name: '横野',
         chapter: 6,
         par: 143,
         parKind: 'exact',
@@ -3607,7 +3607,7 @@ const LEVELS = [
     {
         id: 163,
         sourceId: 363,
-        name: '22×12',
+        name: '空场',
         chapter: 6,
         par: 212,
         parKind: 'exact',
@@ -3632,7 +3632,7 @@ const LEVELS = [
     {
         id: 164,
         sourceId: 367,
-        name: '19×14',
+        name: '五原',
         chapter: 6,
         par: 243,
         parKind: 'exact',
@@ -3659,7 +3659,7 @@ const LEVELS = [
     {
         id: 165,
         sourceId: 371,
-        name: '18×15',
+        name: '平滩',
         chapter: 6,
         par: 81,
         parKind: 'exact',
@@ -3687,7 +3687,7 @@ const LEVELS = [
     {
         id: 166,
         sourceId: 373,
-        name: '18×15',
+        name: '平畴',
         chapter: 6,
         par: 229,
         parKind: 'exact',
@@ -3715,7 +3715,7 @@ const LEVELS = [
     {
         id: 167,
         sourceId: 395,
-        name: '20×14',
+        name: '四野',
         chapter: 6,
         par: 210,
         parKind: 'exact',
@@ -3742,7 +3742,7 @@ const LEVELS = [
     {
         id: 168,
         sourceId: 399,
-        name: '19×15',
+        name: '三望',
         chapter: 6,
         par: 312,
         parKind: 'exact',
@@ -3770,7 +3770,7 @@ const LEVELS = [
     {
         id: 169,
         sourceId: 401,
-        name: '19×15',
+        name: '四眺',
         chapter: 7,
         par: 229,
         parKind: 'exact',
@@ -3798,7 +3798,7 @@ const LEVELS = [
     {
         id: 170,
         sourceId: 428,
-        name: '18×16',
+        name: '六野',
         chapter: 7,
         par: 175,
         parKind: 'exact',
@@ -3827,7 +3827,7 @@ const LEVELS = [
     {
         id: 171,
         sourceId: 433,
-        name: '16×18',
+        name: '十原',
         chapter: 7,
         par: 118,
         parKind: 'ref',
@@ -3858,7 +3858,7 @@ const LEVELS = [
     {
         id: 172,
         sourceId: 449,
-        name: '33×9',
+        name: '长驱',
         chapter: 7,
         par: 152,
         parKind: 'exact',
@@ -3880,7 +3880,7 @@ const LEVELS = [
     {
         id: 173,
         sourceId: 452,
-        name: '19×16',
+        name: '关塞',
         chapter: 7,
         par: 323,
         parKind: 'exact',
@@ -3909,7 +3909,7 @@ const LEVELS = [
     {
         id: 174,
         sourceId: 473,
-        name: '18×17',
+        name: '三隘',
         chapter: 7,
         par: 238,
         parKind: 'exact',
@@ -3939,7 +3939,7 @@ const LEVELS = [
     {
         id: 175,
         sourceId: 495,
-        name: '23×14',
+        name: '孤旅',
         chapter: 7,
         par: 403,
         parKind: 'ref',
@@ -3966,7 +3966,7 @@ const LEVELS = [
     {
         id: 176,
         sourceId: 496,
-        name: '19×17',
+        name: '极地',
         chapter: 7,
         par: 268,
         parKind: 'exact',
@@ -3996,7 +3996,7 @@ const LEVELS = [
     {
         id: 177,
         sourceId: 501,
-        name: '19×17',
+        name: '五极',
         chapter: 7,
         par: 236,
         parKind: 'exact',
@@ -4026,7 +4026,7 @@ const LEVELS = [
     {
         id: 178,
         sourceId: 540,
-        name: '18×18',
+        name: '八荒',
         chapter: 7,
         par: 120,
         parKind: 'exact',
@@ -4057,7 +4057,7 @@ const LEVELS = [
     {
         id: 179,
         sourceId: 545,
-        name: '19×18',
+        name: '八宇',
         chapter: 7,
         par: 120,
         parKind: 'exact',
@@ -4088,7 +4088,7 @@ const LEVELS = [
     {
         id: 180,
         sourceId: 552,
-        name: '21×17',
+        name: '远涯',
         chapter: 7,
         par: 498,
         parKind: 'exact',
@@ -4118,7 +4118,7 @@ const LEVELS = [
     {
         id: 181,
         sourceId: 564,
-        name: '21×18',
+        name: '双庭',
         chapter: 7,
         par: 178,
         parKind: 'exact',
@@ -4149,7 +4149,7 @@ const LEVELS = [
     {
         id: 182,
         sourceId: 565,
-        name: '21×18',
+        name: '远屿',
         chapter: 7,
         par: 382,
         parKind: 'exact',
@@ -4180,7 +4180,7 @@ const LEVELS = [
     {
         id: 183,
         sourceId: 566,
-        name: '21×18',
+        name: '六院',
         chapter: 7,
         par: 158,
         parKind: 'exact',
@@ -4211,7 +4211,7 @@ const LEVELS = [
     {
         id: 184,
         sourceId: 567,
-        name: '21×18',
+        name: '界外',
         chapter: 7,
         par: 460,
         parKind: 'exact',
@@ -4242,7 +4242,7 @@ const LEVELS = [
     {
         id: 185,
         sourceId: 568,
-        name: '21×18',
+        name: '殊途',
         chapter: 7,
         par: 290,
         parKind: 'exact',
@@ -4273,7 +4273,7 @@ const LEVELS = [
     {
         id: 186,
         sourceId: 575,
-        name: '28×14',
+        name: '十七仓',
         chapter: 7,
         par: 69,
         parKind: 'exact',
@@ -4300,7 +4300,7 @@ const LEVELS = [
     {
         id: 187,
         sourceId: 599,
-        name: '21×21',
+        name: '九阙',
         chapter: 7,
         par: 166,
         parKind: 'ref',
@@ -4334,7 +4334,7 @@ const LEVELS = [
     {
         id: 188,
         sourceId: 621,
-        name: '29×17',
+        name: '独行',
         chapter: 7,
         par: 429,
         parKind: 'exact',
@@ -4364,7 +4364,7 @@ const LEVELS = [
     {
         id: 189,
         sourceId: 632,
-        name: '30×17',
+        name: '十一仓',
         chapter: 7,
         par: 282,
         parKind: 'exact',
@@ -4394,7 +4394,7 @@ const LEVELS = [
     {
         id: 190,
         sourceId: 641,
-        name: '30×21',
+        name: '终局',
         chapter: 7,
         par: 80,
         parKind: 'exact',

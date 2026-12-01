@@ -33,6 +33,8 @@ const { toCharMap, countOf } = require('./lib/map-solver');
 
 const HERE = __dirname;
 const SCAN_FILE = path.join(HERE, 'data', 'solve-report.json');
+// 关卡命名表：{ 原始关号: '名字' }，由 tools/gen-level-names.js 生成
+const NAMES_FILE = path.join(HERE, 'data', 'level-names.json');
 
 // 与 7 列 × 4 行窗口下的每页关数一致（665 关 → 24 页）
 const PER_PAGE = 28;
@@ -62,6 +64,14 @@ if (!fs.existsSync(SCAN_FILE)) {
 const scan = JSON.parse(fs.readFileSync(SCAN_FILE, 'utf8'));
 const scanByN = new Map(scan.results.filter(Boolean).map((r) => [r.n, r]));
 
+// 读命名表；文件缺失时不报错，回退成「宽×高」——先跑扫描、还没命名也能正常导入
+const levelNames = fs.existsSync(NAMES_FILE)
+    ? JSON.parse(fs.readFileSync(NAMES_FILE, 'utf8'))
+    : {};
+if (!Object.keys(levelNames).length) {
+    console.warn('未找到 tools/data/level-names.json，关卡名回退为地图尺寸（先跑 node tools/gen-level-names.js）');
+}
+
 const { list, dup, mainCount, moreCount } = loadLevelSet();
 console.log(`原始数据：主关卡 ${mainCount} + 扩展 ${moreCount}，去重掉 ${dup}，实得 ${list.length} 关`);
 
@@ -80,8 +90,10 @@ const allLevels = list.map((matrix, i) => {
     const parKind = solved.status === 'exact' ? 'exact' : solved.status === 'ref' ? 'ref' : 'none';
     return {
         id,
-        // 关卡数据没有名字，用尺寸当标识：配合卡片上的编号与「N 箱」信息已经够区分
-        name: w + '×' + h,
+        // 名字按「原始关号」查：生产版重编号后 id 会变，但同一张地图在两套环境里名字必须一致，
+        // 所以命名表的键是 sourceId（此时 id 尚未重编号，等于原始关号）。
+        // 表里没有的关卡（测试版后 475 关）回退成「宽×高」，配合编号和箱数信息足够区分。
+        name: levelNames[id] || w + '×' + h,
         chapter: Math.floor(i / PER_PAGE) + 1,
         par: parKind === 'none' ? 0 : solved.par,
         parKind,
