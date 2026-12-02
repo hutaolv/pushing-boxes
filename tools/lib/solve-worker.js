@@ -14,14 +14,29 @@ for (let i = 0; i < items.length; i += 1) {
     const map = parseMap(item.lines);
     const startedAt = Date.now();
 
-    // 第一遍：标准 A*，weight = 1，算出来的就是最优步数
-    let result = solve(map, { nodeLimit, weight: 1, timeMs: exactMs });
-    let status = result.failed ? null : 'exact';
+    let result;
+    let status;
+    if (typeof item.weight === 'number') {
+        // 指定权重模式：只跑一遍，不再「先精确后加权」。
+        // 给 gen-solutions.js 用——它已经知道每关该用哪种权重（parKind 为 ref 的关卡
+        // 精确求解本来就会超时，硬跑一遍只是白等几分钟），直接按已知权重出解。
+        // status 仍用 exact/ref 表示「这条路线的质量」，不是求解轮次。
+        result = solve(map, {
+            nodeLimit,
+            weight: item.weight,
+            timeMs: item.weight === 1 ? exactMs : refMs,
+        });
+        status = result.failed ? 'fail' : item.weight === 1 ? 'exact' : 'ref';
+    } else {
+        // 第一遍：标准 A*，weight = 1，算出来的就是最优步数
+        result = solve(map, { nodeLimit, weight: 1, timeMs: exactMs });
+        status = result.failed ? null : 'exact';
 
-    // 第二遍：算不出最优时，用加权 A* 找一条可行解当参考步数
-    if (!status) {
-        result = solve(map, { nodeLimit, weight: 4, timeMs: refMs });
-        status = result.failed ? 'fail' : 'ref';
+        // 第二遍：算不出最优时，用加权 A* 找一条可行解当参考步数
+        if (!status) {
+            result = solve(map, { nodeLimit, weight: 4, timeMs: refMs });
+            status = result.failed ? 'fail' : 'ref';
+        }
     }
 
     parentPort.postMessage({

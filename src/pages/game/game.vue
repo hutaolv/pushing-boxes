@@ -70,13 +70,14 @@
             </view>
         </view>
 
-        <!-- 提示行：卡死角时优先显示警告，否则提示两种操作方式，两个文案互斥 -->
+        <!-- 提示行：推演中优先提示可跳过，卡死角时显示警告，否则提示两种操作方式 -->
         <view class="tips">
-            <text v-if="stuckHint" class="stuck mono">! 有箱子卡进死角了，撤销一步</text>
+            <text v-if="solving" class="solving mono">宗师推演中 · 点棋盘可跳过</text>
+            <text v-else-if="stuckHint" class="stuck mono">! 有箱子卡进死角了，撤销一步</text>
             <text v-else class="swipe mono">点击格子走过去 · 也可以滑动</text>
         </view>
 
-        <!-- 操作区：十字方向键 + 撤销 / 重玩 -->
+            <!-- 操作区：十字方向键 + 宗师 / 撤销 / 重玩 -->
         <view class="controls">
             <view class="pad">
                 <!-- 九宫格里四个角是占位槽，中间是箱子图案，四边才是方向键 -->
@@ -102,6 +103,18 @@
             </view>
 
             <view class="actions">
+                <!-- 宗师：卡关时让小人按离线解法把本关推完。
+                     角标显示剩余次数（调试构建显示 ∞），次数为 0 或本关无解法时置灰。
+                     规则与库存见 utils/pouch-store.js -->
+                <view
+                    :class="['action', 'action-pouch', pouchUsable ? '' : 'disabled']"
+                    hover-class="action-on"
+                    @tap="handlePouch"
+                >
+                    <text class="act-icon">宗</text>
+                    <text class="act-label">宗师</text>
+                    <text :class="['pouch-badge', pouchUsable ? '' : 'badge-off']">{{ pouchText }}</text>
+                </view>
                 <!-- 没有可撤销步骤时置灰并拦截点击（逻辑里 handleUndo 也会 return） -->
                 <view :class="['action', canUndo ? '' : 'disabled']" hover-class="action-on" @tap="handleUndo">
                     <text class="act-icon">↺</text>
@@ -110,6 +123,23 @@
                 <view class="action" hover-class="action-on" @tap="handleRestart">
                     <text class="act-icon">⟳</text>
                     <text class="act-label mono">重玩</text>
+                </view>
+            </view>
+        </view>
+
+        <!-- 宗师确认：挡在操作区之上（z-index 60），避免玩家在推演准备阶段继续操作棋盘 -->
+        <view v-if="showPouchAsk" class="mask mask-top">
+            <view class="pouch-card">
+                <view class="pouch-emblem">宗</view>
+                <view class="pouch-title">交给宗师</view>
+                <view class="pouch-desc">小人会从第一步重来，按最优路线把本关推完。</view>
+                <view class="pouch-note">
+                    用宗师过关照样计入通关、解锁下一关，但拿不到「最优」「一次成型」称号——想拿得自己再打一遍。
+                </view>
+                <view class="pouch-stock">剩余 <text class="pouch-stock-num mono">{{ pouchText }}</text></view>
+                <view class="win-actions">
+                    <view class="btn btn-ghost win-btn" @tap="showPouchAsk = false">再想想</view>
+                    <view class="btn btn-primary win-btn" @tap="confirmPouch">交给宗师</view>
                 </view>
             </view>
         </view>
@@ -150,6 +180,12 @@
                     </view>
                 </view>
 
+                <!-- 本次通关发放的宗师。两个渠道可能同时达成，所以列出原因 -->
+                <view v-if="pouchReward && pouchReward.granted > 0" class="pouch-gain">
+                    <text class="pouch-gain-main">宗师出手 +{{ pouchReward.granted }}</text>
+                    <text class="pouch-gain-sub">{{ pouchReward.reasons.join(' · ') }}</text>
+                </view>
+
                 <view class="win-actions">
                     <view class="btn btn-ghost win-btn" @tap="handleReplay">再玩一次</view>
                     <view class="btn btn-primary win-btn" @tap="handleNext">
@@ -171,6 +207,40 @@ import { evaluate } from '@/utils/honors';
 import { isLevelLocked } from '@/utils/app-config';
 // 分享文案 / 落地页统一走 share.js，避免各页写各自的标题和 path
 import { shareMessage, shareTimeline } from '@/utils/share';
+// 宗师：离线解法（按原始关号索引）+ 库存（每日 / 首次 S / 每 10 关发放）
+import { getSolution } from '@/utils/level-solutions';
+import {
+    claimDaily,
+    consume as consumePouch,
+    isUnlimited as pouchIsUnlimited,
+    rewardOnClear,
+} from '@/utils/pouch-store';
+
+/**
+ * 解法串（U 上 / D 下 / L 左 / R 右）到方向向量的映射。
+ * 必须与 tools/gen-solutions.js 里的 DIRS 完全一致——那份数据是那个脚本写出来的，
+ * 这里解错一个方向，整个推演会从某一步开始全部错位。
+ */
+const SOLUTION_DIRS = {
+    U: [-1, 0],
+    D: [1, 0],
+    L: [0, -1],
+    R: [0, 1],
+};
+
+/**
+ * 宗师代劳的推演节奏（单步间隔，毫秒）
+ * ------------------------------------------------------------------
+ * 先按「整关 9 秒」分摊，再把单步夹在 [90, 170] 之间：
+ *   - 下限 90ms：已经接近手动行走的下限（105ms/步），最长的关（近 300 步）一步也有
+ *     肉眼可辨的移动过程，不会连成一串影子；
+ *   - 上限 170ms：几十步的短关卡自动放慢，能看清是一格一格推过去的。
+ * 之前的 5000 / [30, 80] 太快，短关卡像瞬间跳完、长关卡 30ms/步更是看不清。
+ * 想再快或再慢只改这三个数：数字越小越快。
+ */
+const ASSIST_TOTAL_MS = 9000;
+const ASSIST_STEP_MIN = 90;
+const ASSIST_STEP_MAX = 170;
 
 export default {
     data() {
@@ -223,6 +293,26 @@ export default {
             // true = 闪烁态（自动行走过程中一直闪）；false = 收尾淡出态（320ms 后消失）
             tapMarkBlink: false,
             tapMarkTimer: null,
+            // ---- 宗师相关 ----
+            // 本关的离线解法（UDLR 串），空串 = 这关没有解法（算不出步数的大关卡）
+            solution: '',
+            // 剩余次数；Infinity 表示调试构建不限次数
+            pouchCount: 0,
+            pouchUnlimited: false,
+            // 按钮角标文案与可用状态：页面没有 computed，靠 refreshPouch() 维护这两个字段，
+            // 模板里就不用写三元表达式，也不会有 Infinity 被渲染成 "Infinity" 的问题
+            pouchText: '0',
+            pouchUsable: false,
+            // 确认弹窗开关
+            showPouchAsk: false,
+            // true = 正在按解法自动推演，期间锁住手动操作，点击棋盘改为跳过
+            solving: false,
+            // 本次通关是否由宗师代劳，结算时据此决定评级与称号口径
+            assistedRun: false,
+            // 本次通关发放的宗师 { granted, reasons }，弹窗里展示一次
+            pouchReward: null,
+            // 推演进度：已应用到第几步（skipSolution 会把它直接拉到末尾）
+            solveCursor: 0,
         };
     },
 
@@ -248,6 +338,12 @@ export default {
         this.measureBoard();
     },
 
+    onShow() {
+        // 每日宗师是「按天发放、跨天作废」，从后台切回来时日期可能已经变了，
+        // 每次进前台都补领一次（claimDaily 幂等，同一天不会多给）
+        this.refreshPouch();
+    },
+
     onResize() {
         // 横竖屏切换后格子边长和棋盘位置都会变，重算布局并重新测量
         if (!this.game) {
@@ -260,6 +356,11 @@ export default {
 
     onHide() {
         // 切后台时停掉自动行走：定时器在后台继续跑会出现「回来发现小人自己走完了」
+        // 宗师推演也走同一个定时器。不过推演是已经扣过宗师的，直接中断会让玩家白亏一个，
+        // 所以这里先跳过动画把剩余步骤一次走完，再停
+        if (this.solving) {
+            this.skipSolution();
+        }
         this.stopWalk();
     },
 
@@ -297,10 +398,22 @@ export default {
             this.isLast = level.id >= LEVEL_COUNT;
             this.showWin = false;
             this.newHonors = [];
+            // 换关必须清掉上一关的宗师状态，否则「是否代劳」会串到新关卡上
+            this.assistedRun = false;
+            this.showPouchAsk = false;
+            this.pouchReward = null;
+            // 解法按原始关号取（sourceId 跨生产/测试两套编号都稳定）；没有就是空串
+            this.solution = getSolution(level.sourceId) || '';
+            this.refreshPouch();
 
             const record = getLevelRecord(loadProgress(), level.id);
-            // 没通关过就显示关卡的理论步数（没有就显示 --），让玩家进场前知道目标
-            this.bestText = record ? String(record.bestSteps) : this.parText;
+            // 没通关过就显示关卡的理论步数（没有就显示 --），让玩家进场前知道目标。
+            // bestSteps 只记手动成绩，只用宗师过过的关这里是 0，必须显示 -- 而不是 0
+            this.bestText = record
+                ? record.bestSteps > 0
+                    ? String(record.bestSteps)
+                    : '--'
+                : this.parText;
 
             uni.setNavigationBarTitle({
                 title: '推箱子',
@@ -659,6 +772,10 @@ export default {
             if (!this.game || this.showWin) {
                 return;
             }
+            // 推演期间不接受手动输入：两股操作同时改局面会让解法从下一步起全部错位
+            if (this.solving) {
+                return;
+            }
             // 手动一步会打断自动行走；同时清掉「整段」语义，
             // 否则撤销会一次退回好几步之外，和玩家刚按的方向键对不上
             this.stopWalk();
@@ -682,6 +799,11 @@ export default {
             if (!this.game || this.showWin) {
                 return;
             }
+            // 推演中按撤销：先把推演走完再让玩家撤，避免半途改局面（解法已扣费，走完才算数）
+            if (this.solving) {
+                this.skipSolution();
+                return;
+            }
             // 先停掉自动行走，并把「走到一半」的步数结算进当前段
             this.stopWalk();
             // 自动寻路走过一整段时，一次撤销退回这段的起点：
@@ -703,25 +825,189 @@ export default {
             if (!this.game) {
                 return;
             }
+            // 推演期间按重玩：先停下推演，否则定时器会继续在新局面上走旧解法
+            if (this.solving) {
+                this.solving = false;
+                if (this.walkTimer) {
+                    clearTimeout(this.walkTimer);
+                    this.walkTimer = null;
+                }
+            }
             // 重玩后撤销栈本来就空了，整段撤销的记账也要一起清掉
             this.stopWalk();
             this.walkBatch = 0;
+            // 重新开局，上一轮「宗师代劳」的记录作废
+            this.assistedRun = false;
             this.game.restart();
             this.render();
+        },
+
+        // ---------- 宗师 ----------
+
+        /**
+         * 刷新宗师按钮的可用状态与角标。
+         * 每次进页面 / 切回前台 / 消耗或发放之后都要调，页面没有 computed，
+         * 这几个字段是手动同步的，漏调就会出现「次数用完了按钮还亮着」。
+         */
+        refreshPouch() {
+            this.pouchUnlimited = pouchIsUnlimited();
+            // claimDaily 幂等：同一天重复调用不会多发，跨天才会补当日额度
+            this.pouchCount = this.pouchUnlimited ? Infinity : claimDaily();
+            this.pouchText = this.pouchUnlimited ? '∞' : String(this.pouchCount);
+            // 本关没有解法时也要置灰：测试版里有 475 关算不出步数，它们没有离线走法
+            this.pouchUsable =
+                Boolean(this.solution) && (this.pouchUnlimited || this.pouchCount > 0);
+        },
+
+        /** 点宗师按钮：先弹确认。确认框里写清了「代劳拿不到技术类称号」，不能省这一步 */
+        handlePouch() {
+            if (!this.game || this.showWin || this.solving) {
+                return;
+            }
+            if (!this.solution) {
+                uni.showToast({ title: '这关没有解法，先自己试试', icon: 'none' });
+                return;
+            }
+            if (!this.pouchUsable) {
+                uni.showToast({ title: '宗师次数用完了，每天送 1 次', icon: 'none' });
+                return;
+            }
+            this.showPouchAsk = true;
+        },
+
+        /**
+         * 确认使用宗师：扣一次库存 → 重置本关 → 逐格播放离线解法。
+         *
+         * 为什么必须重置：解法是从**开局第一步**开始算的整条路线，
+         * 玩家当前已经把箱子推得到处都是，直接接着播第一步就会撞墙（表现为「点了没反应」）。
+         */
+        confirmPouch() {
+            this.showPouchAsk = false;
+            if (!this.pouchUsable || this.solving || !this.game) {
+                return;
+            }
+            // 库存以扣减结果为准，不信任界面上的计数：另一处（比如每日过期）可能刚改过
+            if (!consumePouch()) {
+                this.refreshPouch();
+                uni.showToast({ title: '宗师次数不够了', icon: 'none' });
+                return;
+            }
+            this.stopWalk();
+            this.walkBatch = 0;
+            this.game.restart();
+            this.assistedRun = true;
+            this.solveCursor = 0;
+            this.solving = true;
+            this.render();
+            // 扣完立刻刷新角标，让玩家看到次数确实少了
+            this.refreshPouch();
+            this.playSolution();
+        },
+
+        /**
+         * 逐格回放解法。
+         * 节奏由 ASSIST_TOTAL_MS / ASSIST_STEP_MIN / ASSIST_STEP_MAX 三个常量决定：
+         * 整关约 9 秒，单步夹在 90~170ms（详见文件顶部常量处的说明）。
+         * 想立刻看结果就点棋盘，走 skipSolution。
+         */
+        playSolution() {
+            if (!this.solving) {
+                return;
+            }
+            const moves = this.solution;
+            const interval = Math.max(
+                ASSIST_STEP_MIN,
+                Math.min(ASSIST_STEP_MAX, Math.round(ASSIST_TOTAL_MS / Math.max(1, moves.length)))
+            );
+            const tick = () => {
+                // 跳过 / 重玩 / 离开页面都会把 solving 置 false，已排队的回调据此退出
+                if (!this.solving) {
+                    return;
+                }
+                if (this.solveCursor >= moves.length) {
+                    this.finishSolution();
+                    return;
+                }
+                this.applySolutionMove(moves[this.solveCursor]);
+                this.solveCursor += 1;
+                if (this.solving) {
+                    this.walkTimer = setTimeout(tick, interval);
+                }
+            };
+            tick();
+        },
+
+        /** 走一步解法。推了箱子就全量重绘，空走一格只挪小人（和点击寻路同一套省法） */
+        applySolutionMove(ch) {
+            const dir = SOLUTION_DIRS[ch];
+            if (!dir) {
+                return false;
+            }
+            const result = this.game.move(dir[0], dir[1]);
+            if (!result.ok) {
+                return false;
+            }
+            if (result.pushed) {
+                this.render();
+            } else {
+                this.renderPlayer();
+            }
+            return true;
+        },
+
+        /**
+         * 跳过推演动画：把剩下的步骤一次走完再结算。
+         * 注意是「走完」而不是「放弃」——宗师已经扣了，半途中断等于白花一个。
+         */
+        skipSolution() {
+            if (!this.solving) {
+                return;
+            }
+            while (this.solveCursor < this.solution.length) {
+                if (!this.applySolutionMove(this.solution[this.solveCursor])) {
+                    break;
+                }
+                this.solveCursor += 1;
+            }
+            this.finishSolution();
+        },
+
+        /** 推演收尾：停定时器、整屏重绘、走到通关就结算 */
+        finishSolution() {
+            this.solving = false;
+            if (this.walkTimer) {
+                clearTimeout(this.walkTimer);
+                this.walkTimer = null;
+            }
+            this.render();
+            if (this.game.isWin()) {
+                this.handleWin();
+                return;
+            }
+            // 解法都是离线回放校验过的，正常走不到这里；真走到了要明确告知，不能静默
+            uni.showToast({ title: '推演没走通，撤销后重试', icon: 'none' });
         },
 
         /**
          * 通关结算。
          * 评级只跟步数有关：≤ par 是 S，≤ 125% par 是 A，其余 B。
+         * 宗师代劳的另算一类：给「宗」，不给 S —— 那条路线不是玩家走出来的。
          * 称号用「结算前后各算一次快照」求差集，只把本次新解锁的拿出来展示。
          */
         handleWin() {
             const steps = this.steps;
             const par = this.par;
+            const assisted = this.assistedRun;
             let grade = 'B';
             let gradeClass = 'grade-b';
             let comment = '稳妥搬运 · 箱子全到位了';
-            if (this.parKind === 'none') {
+            if (assisted) {
+                // 代劳直接走这条分支：即使步数等于 par 也不评 S，
+                // 否则用宗师反而能稳拿最高评级，认真玩的人会觉得不值
+                grade = '宗';
+                gradeClass = 'grade-pouch';
+                comment = '宗师代劳 · 箱子都到位了';
+            } else if (this.parKind === 'none') {
                 // 大关卡算不出最优步数，就没有「差多少」这个概念，直接不给评级
                 grade = '—';
                 comment = '搬运完成 · 本关未计算最优步数';
@@ -743,7 +1029,8 @@ export default {
                 .map((item) => item.key);
             const saved = recordClear(
                 this.levelId,
-                { steps, par, undoCount: this.undoCount },
+                // assisted 传下去：存档层据此不写手动最佳、不置 perfect / noUndo
+                { steps, par, undoCount: this.undoCount, assisted },
                 LEVEL_COUNT
             );
             const after = evaluate(saved.progress, LEVEL_COUNT);
@@ -751,11 +1038,22 @@ export default {
                 (item) => item.unlocked && before.indexOf(item.key) === -1
             );
 
+            // 宗师发放：首次 S 与「每 10 关」两个渠道。
+            // 代劳拿不到 S，所以 gotS 只在本人走出最优时为真
+            const clearedCount = Object.keys(saved.progress.levels || {}).length;
+            this.pouchReward = rewardOnClear(this.levelId, !assisted && grade === 'S', clearedCount);
+            this.refreshPouch();
+
             if (saved.isNewBest && saved.record && saved.record.clears > 1) {
                 comment = '新纪录 · ' + comment;
             }
 
-            this.bestText = saved.record ? String(saved.record.bestSteps) : this.bestText;
+            // bestSteps 为 0 只可能是「只用宗师过过、没亲手通关」，显示 -- 而不是 0
+            this.bestText = saved.record
+                ? saved.record.bestSteps > 0
+                    ? String(saved.record.bestSteps)
+                    : '--'
+                : this.bestText;
             this.grade = grade;
             this.gradeClass = gradeClass;
             this.winComment = comment;
@@ -769,6 +1067,10 @@ export default {
             this.game.restart();
             this.showWin = false;
             this.newHonors = [];
+            this.pouchReward = null;
+            // 再玩一次是全新一轮：上一轮如果是宗师代劳，标记必须清掉，
+            // 否则这一次亲手走完仍会被按「代劳」结算，白白拿不到评级
+            this.assistedRun = false;
             this.render();
         },
 
@@ -799,6 +1101,12 @@ export default {
 
         /** 记录触点起点，真正的判定放到 onTouchEnd（需要位移量判断点击还是滑动） */
         onTouchStart(event) {
+            // 推演期间点棋盘 = 跳过动画（直接走完剩余步骤），不是停下来。
+            // 这里不能落到下面的 stopWalk：那只会把推演打断在半路，宗师已扣却不给通关
+            if (this.solving) {
+                this.skipSolution();
+                return;
+            }
             const touch = event.touches && event.touches[0];
             if (!touch) {
                 return;
@@ -1176,6 +1484,12 @@ export default {
     font-size: 21rpx;
     color: #e08a52;
 }
+/* 推演中的提示用金色，和「操作提示」区分：此刻玩家什么都不能做，只能等或跳过 */
+.solving {
+    font-size: 21rpx;
+    color: #e0b062;
+    letter-spacing: 1rpx;
+}
 
 /* ---------- 操作区：灰方块按钮 ---------- */
 
@@ -1266,8 +1580,10 @@ export default {
 
 .action {
     width: 128rpx;
-    height: 102rpx;
-    margin-bottom: 14rpx;
+    /* 高度与间距之和 × 3 = 318rpx，正好等于左侧方向键九宫格的高度。
+       三个按钮（宗师/撤销/重玩）并排一列，不能比十字键更高，否则会顶掉棋盘的可用高度 */
+    height: 94rpx;
+    margin-bottom: 12rpx;
     border-radius: 12rpx;
     background-color: #3a3e43;
     border: 2rpx solid #4a4f55;
@@ -1276,6 +1592,44 @@ export default {
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    position: relative;
+}
+
+/* 宗师是消耗道具，用金色把它和普通的撤销/重玩区分开，一眼能找到 */
+.action-pouch {
+    background-color: #3c3323;
+    border-color: #6a5530;
+    box-shadow: 0 5rpx 0 #241d11;
+}
+
+.action-pouch .act-icon {
+    color: #e0b062;
+}
+
+.action-pouch .act-label {
+    color: #c9a469;
+}
+
+/* 剩余次数角标：右上角小圆标，不占标签的宽度（「宗师 ∞」挤在一行会换行） */
+.pouch-badge {
+    position: absolute;
+    top: -6rpx;
+    right: -6rpx;
+    min-width: 30rpx;
+    height: 30rpx;
+    padding: 0 6rpx;
+    border-radius: 15rpx;
+    background-color: #e0b062;
+    color: #1b1d20;
+    font-size: 19rpx;
+    line-height: 30rpx;
+    text-align: center;
+    font-weight: 700;
+}
+
+.badge-off {
+    background-color: #4a4f55;
+    color: #8b929a;
 }
 
 .action-on {
@@ -1369,6 +1723,14 @@ export default {
 
 .grade-a {
     background-color: #8fb1d8;
+}
+
+/* 宗师代劳：深金底 + 描边，和 S（亮金实心）区分开——都有一个「金」，但成败不同 */
+.grade-pouch {
+    background-color: #4a3d28;
+    color: #e0b062;
+    font-size: 44rpx;
+    border-color: #6a5530;
 }
 
 .grade-b {
@@ -1468,6 +1830,96 @@ export default {
 .new-honor-desc {
     margin-top: 4rpx;
     font-size: 22rpx;
+    color: #a08a63;
+}
+
+/* ---------- 宗师确认弹窗 ---------- */
+/* 层级要高于通关弹窗（50）：万一结算瞬间被点开，确认框也不能被压在下面 */
+.mask-top {
+    z-index: 60;
+}
+
+.pouch-card {
+    width: 100%;
+    padding: 40rpx 34rpx 30rpx;
+    border-radius: 20rpx;
+    background-color: #26292d;
+    border: 2rpx solid #4a4231;
+    box-shadow: 0 20rpx 50rpx rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.pouch-emblem {
+    width: 92rpx;
+    height: 92rpx;
+    border-radius: 50%;
+    background-color: #3c3323;
+    border: 2rpx solid #6a5530;
+    color: #e0b062;
+    font-size: 44rpx;
+    line-height: 88rpx;
+    text-align: center;
+}
+
+.pouch-title {
+    margin-top: 18rpx;
+    font-size: 32rpx;
+    letter-spacing: 4rpx;
+    color: #ecebe7;
+}
+
+.pouch-desc {
+    margin-top: 16rpx;
+    font-size: 25rpx;
+    line-height: 1.6;
+    color: #a8aeb5;
+    text-align: center;
+}
+
+/* 规则说明单独压暗一档：它是「代价」，不该和上面的介绍同样醒目 */
+.pouch-note {
+    margin-top: 14rpx;
+    padding: 16rpx 18rpx;
+    border-radius: 10rpx;
+    background-color: #1f2226;
+    font-size: 22rpx;
+    line-height: 1.6;
+    color: #7f858d;
+}
+
+.pouch-stock {
+    margin-top: 20rpx;
+    font-size: 24rpx;
+    color: #9aa0a8;
+}
+
+.pouch-stock-num {
+    color: #e0b062;
+    font-size: 28rpx;
+    font-weight: 700;
+}
+
+/* 弹窗里的「获得宗师」一行 */
+.pouch-gain {
+    margin-top: 20rpx;
+    padding: 14rpx 18rpx;
+    border-radius: 10rpx;
+    background-color: #3c3323;
+    border: 2rpx solid #6a5530;
+    display: flex;
+    flex-direction: column;
+}
+
+.pouch-gain-main {
+    font-size: 25rpx;
+    color: #e0b062;
+}
+
+.pouch-gain-sub {
+    margin-top: 4rpx;
+    font-size: 20rpx;
     color: #a08a63;
 }
 

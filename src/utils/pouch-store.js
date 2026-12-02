@@ -1,0 +1,217 @@
+/**
+ * 宗师库存：卡关代推道具「宗师」的存量与发放
+ * ------------------------------------------------------------------
+ * 规则（按产品定义，改动请同步 README「宗师」一节）：
+ *   1. 每天自动获得 1 次「宗师出手」机会，**当天不用就作废**，不累积；
+ *   2. 某关**首次**拿到 S 评价，永久 +1；
+ *   3. 累计通关数每跨过 10 的倍数，永久 +1；
+ *   4. 调试构建（测试版 / open 构建）不限次数，方便验收关卡。
+ *
+ * 为什么把「当日」和「永久」分开存：
+ *   规则 1 要求「不用就过期」，如果混成一个数字，就必须每天写一次盘去扣减；
+ *   而拆成 daily + dailyDate 之后，过期只是一次日期比较——读的时候发现
+ *   dailyDate 不是今天，当日额度自然为 0，不需要定时任务，也不会漏扣。
+ *
+ * 为什么和 progress 分开存在另一个 key：
+ *   存档结构（progress-store.js）里的 levels 是按关卡号记录的，宗师库存属于玩家级数据，
+ *   塞进去会让 normalize 多一层特判；分 key 存，两边互不影响，清一个不会带崩另一个。
+ */
+
+import { PROFILE } from '@level-data';
+// 带 .js 后缀：Vite 能省，但 tools/ 下的校验脚本用原生 node 跑本模块时不省，
+// 省了会 ERR_MODULE_NOT_FOUND（和 level-data.prod.js 里 OPEN_LEVELS 的处理一致）
+import { isStrictUnlock } from './app-config.js';
+
+// v1：宗师首次上线；profile 后缀同 progress-store，生产/测试两套数据互不串档。
+// 键名沿用 pouch 而不是 zongshi：改名只是界面文案，存档键一变，玩家已经攒到的次数就全清零了
+const STORAGE_KEY = 'sokoban:pouch:v1:' + PROFILE;
+
+// 「每通关 10 关奖励 1 个」的步长。写成常量而不是散落的 10，
+// 以后调成 5 关一个只改这里
+const CLEAR_MILESTONE = 10;
+
+// 每日赠送的数量。当前规则是 1 个/天；留成常量是为了以后能改成「周末 2 个」这类规则
+const DAILY_GRANT = 1;
+
+function createEmpty() {
+    return {
+        permanent: 0,
+        daily: 0,
+        dailyDate: '',
+        // 已经发过「首次 S」奖励的关卡号集合，防止同一关反复刷 S 白嫖宗师
+        sAwarded: {},
+        // 已经结算过多少轮「每 10 关」奖励。存次数而不是通关数：
+        // 通关数从 progress 实时算，这里只记「发到第几档了」，避免重复发放
+        milestonePaid: 0,
+    };
+}
+
+/** 本地日期键 'YYYY-MM-DD'。用本地时区而不是 UTC：玩家的「今天」是他手机上的今天 */
+function todayKey() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+}
+
+function normalize(raw) {
+    const state = createEmpty();
+    if (!raw || typeof raw !== 'object') {
+        return state;
+    }
+    const num = (v) => (isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
+    state.permanent = num(raw.permanent);
+    state.daily = num(raw.daily);
+    state.dailyDate = typeof raw.dailyDate === 'string' ? raw.dailyDate : '';
+    state.milestonePaid = num(raw.milestonePaid);
+    if (raw.sAwarded && typeof raw.sAwarded === 'object') {
+        Object.keys(raw.sAwarded).forEach((k) => {
+            if (raw.sAwarded[k]) {
+                state.sAwarded[k] = true;
+            }
+        });
+    }
+    return state;
+}
+
+function load() {
+    try {
+        return normalize(uni.getStorageSync(STORAGE_KEY));
+    } catch (error) {
+        return createEmpty();
+    }
+}
+
+function save(state) {
+    try {
+        uni.setStorageSync(STORAGE_KEY, state);
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
+/**
+ * 调试构建是否不限次数。
+ * 判据与解锁策略共用一套逻辑：测试版（PROFILE=test）或显式 --open 构建，
+ * 都是「用来验收关卡」的包，这时候还限制次数会妨碍测试。
+ * 正式生产包（prod + strict）严格按规则扣。
+ * @returns {boolean}
+ */
+function isUnlimited() {
+    return PROFILE !== 'prod' || !isStrictUnlock();
+}
+
+/** 当日宗师是否还有效（跨天即作废，不写盘，纯读时判断） */
+function dailyValid(state) {
+    return state.dailyDate === todayKey() ? state.daily : 0;
+}
+
+/**
+ * 当前可用数量。
+ * 不限次数时返回 Infinity，调用方据此显示「不限」而不是数字。
+ * @returns {number}
+ */
+function available() {
+    if (isUnlimited()) {
+        return Infinity;
+    }
+    const state = load();
+    return state.permanent + dailyValid(state);
+}
+
+/**
+ * 领取当天的宗师（幂等：同一天重复调用不会多给）。
+ * 在进入对局页 / 首页时调用即可，不需要定时器。
+ * 返回领取后的可用数量，方便页面直接刷新显示。
+ * @returns {number}
+ */
+function claimDaily() {
+    if (isUnlimited()) {
+        return Infinity;
+    }
+    const state = load();
+    const today = todayKey();
+    if (state.dailyDate === today) {
+        // 今天已经领过。注意这里**不能**把 daily 补回 1：
+        // 今天已经用掉的那一个不该在下次进页面时复活
+        return state.permanent + state.daily;
+    }
+    // 跨天了：旧的当日额度直接覆盖（没用掉就作废），换成今天的
+    state.daily = DAILY_GRANT;
+    state.dailyDate = today;
+    save(state);
+    return state.permanent + state.daily;
+}
+
+/**
+ * 消耗一个宗师。
+ * 先扣当日额度、再扣永久额度：当日那个今天不用也会归零，先用它是玩家的最优解，
+ * 顺序反过来会让「有永久、也有即将过期的当日」的玩家白亏一个。
+ * @returns {boolean} true = 扣成功（可以开始自动推演）；false = 库存不足
+ */
+function consume() {
+    if (isUnlimited()) {
+        return true;
+    }
+    const state = load();
+    if (dailyValid(state) > 0) {
+        state.daily -= 1;
+        // dailyDate 保持今天，避免被误判成「跨天」而重新发一个
+        save(state);
+        return true;
+    }
+    if (state.permanent > 0) {
+        state.permanent -= 1;
+        save(state);
+        return true;
+    }
+    return false;
+}
+
+/**
+ * 通关后结算奖励。两个渠道都在这里发，页面只需要调一次。
+ * @param {number} levelId 本次通关的关卡号
+ * @param {boolean} gotS 本次是否拿到 S 评价
+ * @param {number} clearedCount 通关后的累计通关数（progress 里 levels 的条数）
+ * @returns {{granted:number, reasons:string[]}} 本次发放数量与来源，用于弹窗提示
+ */
+function rewardOnClear(levelId, gotS, clearedCount) {
+    const state = load();
+    const reasons = [];
+    let granted = 0;
+
+    // 渠道一：首次 S。按关卡号记账，同一关第二次拿 S 不再发
+    const key = String(levelId);
+    if (gotS && !state.sAwarded[key]) {
+        state.sAwarded[key] = true;
+        granted += 1;
+        reasons.push('首次最优');
+    }
+
+    // 渠道二：每 10 关一档。可能一次跨多档（补录旧存档时），所以用循环补齐
+    const reached = Math.floor(Number(clearedCount) / CLEAR_MILESTONE);
+    while (state.milestonePaid < reached) {
+        state.milestonePaid += 1;
+        granted += 1;
+        reasons.push('通关 ' + state.milestonePaid * CLEAR_MILESTONE + ' 关');
+    }
+
+    if (granted > 0) {
+        state.permanent += granted;
+        save(state);
+    }
+    return { granted, reasons };
+}
+
+export {
+    STORAGE_KEY,
+    CLEAR_MILESTONE,
+    createEmpty,
+    load,
+    available,
+    claimDaily,
+    consume,
+    rewardOnClear,
+    isUnlimited,
+};

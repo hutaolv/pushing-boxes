@@ -4480,4 +4480,4 @@ function getLevelBySourceId(sourceId) {
     return null;
 }
 
-export { PROFILE, CHAPTERS, LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };
+export { PROFILE, CHAPTERS, LEVELS, ALL_LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };

@@ -242,7 +242,12 @@ ${body}
 ];
 
 // 关卡总数：各处（进度、称号、HUD）都以它为准，不要再写死数字
-const LEVEL_COUNT = LEVELS.length;`;
+const LEVEL_COUNT = LEVELS.length;
+
+// 测试版没有「按配置截断」这层，全量即开放量。
+// 仍然导出 ALL_LEVELS 这个名字，是为了让离线工具（gen-solutions.js 生成宗师解法）
+// 不用区分 profile，统一从 ALL_LEVELS 取「数据里一共有多少关」。
+const ALL_LEVELS = LEVELS;`;
 
     // 生产版要从配置文件读开放数量，测试版全量 665 关、不参与截断
     const importLine =
@@ -297,7 +302,7 @@ function getLevelBySourceId(sourceId) {
     return null;
 }
 
-export { PROFILE, CHAPTERS, LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };
+export { PROFILE, CHAPTERS, LEVELS, ALL_LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };
 `;
     fs.writeFileSync(OUT_FILE, text, 'utf8');
     // 生产版写的是全量数据，实际开放数在构建时才由 level-config.js 决定，

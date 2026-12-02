@@ -36,6 +36,8 @@
                     <view class="tile-top">
                         <text class="tile-no mono">{{ pad(item.id) }}</text>
                         <text v-if="item.perfect" class="tile-star">最优</text>
+                        <!-- 只用宗师过过、还没亲手通关：单独标出来，玩家一眼知道哪些该补 -->
+                        <text v-else-if="item.assisted" class="tile-pouch">宗</text>
                     </view>
                     <view class="tile-name">{{ item.name }}</view>
                     <view class="tile-meta mono">{{ item.metaText }}</view>
@@ -110,9 +112,15 @@ export default {
                     }
                     let metaText = '未解锁';
                     if (record) {
-                        metaText = record.perfect
-                            ? '最优 ' + record.bestSteps + ' 步'
-                            : '最佳 ' + record.bestSteps + ' 步';
+                        // bestSteps 只记手动成绩：为 0 说明这关只被宗师代劳过，
+                        // 显示「代劳」而不是「最佳 0 步」
+                        if (record.bestSteps > 0) {
+                            metaText = record.perfect
+                                ? '最优 ' + record.bestSteps + ' 步'
+                                : '最佳 ' + record.bestSteps + ' 步';
+                        } else {
+                            metaText = '宗师代劳';
+                        }
                     } else if (!locked) {
                         // parKind 决定用词：exact 是证明过的最优，ref 只是参考值，none 则没有可比步数
                         metaText = level.boxes + ' 箱';
@@ -129,6 +137,9 @@ export default {
                         locked,
                         cleared: Boolean(record),
                         perfect: Boolean(record && record.perfect),
+                        // 角标条件：用过宗师、且还没亲手通关（亲手通关后 bestSteps > 0，
+                        // 这时更该显示成绩，而不是继续挂「宗」）
+                        assisted: Boolean(record && record.assisted && !(record.bestSteps > 0)),
                         metaText,
                     };
                 });
@@ -328,6 +339,17 @@ export default {
     background-color: #e0b062;
     border-radius: 4rpx;
     padding: 2rpx 8rpx;
+}
+
+/* 宗师代劳：同尺寸但用描边而不是实心，视觉上比「最优」弱一档 */
+.tile-pouch {
+    font-size: 19rpx;
+    letter-spacing: 0;
+    color: #c9a469;
+    background-color: rgba(224, 176, 98, 0.12);
+    border: 2rpx solid #6a5530;
+    border-radius: 4rpx;
+    padding: 0 6rpx;
 }
 
 .tile-name {

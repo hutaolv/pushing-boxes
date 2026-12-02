@@ -17907,6 +17907,11 @@ const LEVELS = [
 // 关卡总数：各处（进度、称号、HUD）都以它为准，不要再写死数字
 const LEVEL_COUNT = LEVELS.length;
 
+// 测试版没有「按配置截断」这层，全量即开放量。
+// 仍然导出 ALL_LEVELS 这个名字，是为了让离线工具（gen-solutions.js 生成宗师解法）
+// 不用区分 profile，统一从 ALL_LEVELS 取「数据里一共有多少关」。
+const ALL_LEVELS = LEVELS;
+
 /**
  * 按关卡号取关卡。
  * 找不到时退化成第 1 关而不是抛错：分享链接/手改 URL 传了越界值时，
@@ -17944,4 +17949,4 @@ function getLevelBySourceId(sourceId) {
     return null;
 }
 
-export { PROFILE, CHAPTERS, LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };
+export { PROFILE, CHAPTERS, LEVELS, ALL_LEVELS, LEVEL_COUNT, getLevel, getChapter, getLevelBySourceId };

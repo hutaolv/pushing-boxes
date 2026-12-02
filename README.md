@@ -29,6 +29,34 @@
 - **落点一直闪烁**：从点击起，目标格就保持高亮闪烁，直到走到或被手动操作打断才淡出。大地图单格只有 8px，靠这个确认「我要去的是哪一格」、路上有没有点偏。
 - **每一步都正常计步**，评级基准不变——想拿 S 还是得自己规划路线，自动寻路只负责「走过去」。
 
+## 宗师（卡关代推）
+
+想尽办法都过不去时，操作区右上角的**宗师**会让小人从第一步重来，按离线算好的最优路线把整关推完。
+点棋盘可跳过动画（直接把剩余步骤一次走完，不是中断）。
+
+**次数规则**（`src/utils/pouch-store.js`）：
+
+| 来源 | 数量 | 说明 |
+|---|---|---|
+| 每日赠送 | 1 / 天 | **当天不用就作废**，不累积；进对局页或切回前台时自动补领 |
+| 某关首次拿到 S | +1 | 按关卡记账，同一关反复拿 S 不会重复发 |
+| 累计通关每 10 关 | +1 | 一次跨多档会一次补齐 |
+| 调试构建 | 不限 | 测试版与 `--open` 构建不扣次数，方便验收关卡 |
+
+**代价**：用宗师过关照样计入通关、解锁下一关，但结算评级是「宗」而不是 S，
+也拿不到「最优」「一次成型」这类技术称号——想拿得自己再打一遍。
+存档层面就是：宗师的步数记在 `assistedSteps`，`bestSteps`（手动最佳）不动，
+`perfect` / `noUndo` 一律为假；选关页对这关显示「宗」角标与「宗师代劳」，
+亲手通关后角标消失、正常显示成绩。改动过的地方见 `progress-store.js` 的 `recordClear`。
+
+**解法从哪来**：`src/utils/level-solutions.js`，由 `node tools/gen-solutions.js` 离线生成，
+覆盖生产版全量 190 关（不是当前开放的 150 关，否则把 `OPEN_LEVELS` 调大就会「有按钮没解法」）。
+每关存一条 `U/D/L/R` 走法串，长度等于 `par`——因为生成 `par` 和生成走法用的是同一个求解器。
+生成时会用**游戏引擎逐步回放**校验一遍（求解器和引擎是两套独立实现，交叉验证能挡住坐标约定不一致）。
+小程序运行时只做「按串回放」，不现算：A* 在大关卡要扩展几百万节点，手机上现算会直接卡死。
+
+测试版里另有 475 关本身算不出步数，它们没有解法条目，对局页的宗师按钮会置灰。
+
 ## 两套环境（生产 / 测试）
 
 同一份代码产出两套包，差别只在关卡集：
@@ -39,7 +67,7 @@
 | 编号 | 重新编号 1~150，共 6 辑 | 原始顺序 1~665，共 24 辑 |
 | 解锁规则 | 必须按顺序通关 | 全部开放，`TEST MODE` 角标 |
 | 存档 key | `sokoban:progress:v4:prod` | `sokoban:progress:v4:test` |
-| 编译产物 | 约 220KB | 约 428KB |
+| 编译产物 | 约 290KB | 约 500KB |
 
 两套关卡集编号语义不同（生产版第 5 关在测试版里可能是第 7 关），所以**存档也必须分开**，
 否则同一台手机上先装测试版再装生产版，进度会张冠李戴。
@@ -180,6 +208,8 @@ strictUnlock: UNLOCK_MODE === 'strict' ? true : UNLOCK_MODE === 'open' ? false :
 - `src/utils/level-data.prod.js` 生产版数据：全量 190 关，实际开放数由 `level-config.js` 的 `OPEN_LEVELS` 决定（默认 150 关 / 6 辑）
 - `src/utils/level-data.test.js` 测试版数据：**665 关 / 24 辑**，由 `import-classic.js --profile=test` 生成
 - `src/utils/progress-store.js` 本地进度（`uni.setStorageSync`，key 按 profile 分开）
+- `src/utils/pouch-store.js` 宗师库存与发放（每日 / 首次 S / 每 10 关，调试构建不限次）
+- `src/utils/level-solutions.js` 宗师解法（离线生成，`U/D/L/R` 走法串，键是原始关号）
 - `src/utils/honors.js` 荣誉称号判定
 - `tools/data/level-names.json` 关卡命名表（键是原始关号，两套 profile 共用，见下文「关卡命名」）
 - `src/pages/{index,levels,game,honors}` 首页 / 选关 / 对局 / 称号
@@ -202,6 +232,9 @@ node tools/verify-play.mjs            # 用真实引擎回放两份数据的全�
 node tools/verify-play.mjs prod       # 只校验生产版
 node tools/test-path.mjs             # 点击寻路自测：全部关卡抽样落点，与独立 BFS 对照
 node tools/gen-level-names.js        # 生成关卡命名表（改名字只改 NAMES 数组后重跑）
+node tools/gen-solutions.js          # 生成宗师解法（190 关，并行求解 + 引擎回放校验，约 70 秒）
+node tools/gen-solutions.js --verify-only   # 只回放校验已有解法，不重算
+node tools/gen-solutions.js --workers=4      # 内存紧张时限制并行数
 node tools/uni-profile.js test build  # 带 profile 调 uni（npm script 内部就是它）
 node tools/uni-profile.js prod build --open   # 生产数据 + 全部开放（同 build:mp-weixin:open）
 node tools/gen-brick.cjs              # 重新生成砖墙贴图（brick-tile.png / brick-tile.txt）
