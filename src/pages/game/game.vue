@@ -70,9 +70,18 @@
             </view>
         </view>
 
-        <!-- 提示行：推演中优先提示可跳过，卡死角时显示警告，否则提示两种操作方式 -->
+        <!-- 提示行：推演中优先提示，卡死角时显示警告，否则提示两种操作方式 -->
         <view class="tips">
-            <text v-if="solving" class="solving mono">宗师推演中 · 点棋盘可跳过</text>
+            <!-- 宗师推演中：文字和「跳过」并排居中。
+                 跳过做成独立按钮，而不是「点棋盘即跳过」：推演要十几秒，
+                 手指无意碰一下棋盘就被判成跳过，会瞬间走完并弹通关，
+                 看起来像「小人没推完就通关了」。所以棋盘触摸在推演期间一律忽略。
+                 整行都可点：真机上 40rpx 高的小按钮不太好命中，点偏一点就像「没反应」；
+                 跳过只是把剩余步骤走完（不减次数、不影响成绩口径），误触也不会有损失 -->
+            <view v-if="solving" class="tips-solving" @tap="skipSolution">
+                <text class="solving mono">宗师推演中</text>
+                <view class="skip-btn" hover-class="skip-btn-on" hover-stay-time="80" @tap.stop="skipSolution">跳过</view>
+            </view>
             <text v-else-if="stuckHint" class="stuck mono">! 有箱子卡进死角了，撤销一步</text>
             <text v-else class="swipe mono">点击格子走过去 · 也可以滑动</text>
         </view>
@@ -908,7 +917,7 @@ export default {
          * 逐格回放解法。
          * 节奏由 ASSIST_TOTAL_MS / ASSIST_STEP_MIN / ASSIST_STEP_MAX 三个常量决定：
          * 整关约 9 秒，单步夹在 90~170ms（详见文件顶部常量处的说明）。
-         * 想立刻看结果就点棋盘，走 skipSolution。
+         * 想立刻看结果就点提示行右侧的「跳过」（skipSolution），推演期间棋盘不响应触摸。
          */
         playSolution() {
             if (!this.solving) {
@@ -937,8 +946,13 @@ export default {
             tick();
         },
 
-        /** 走一步解法。推了箱子就全量重绘，空走一格只挪小人（和点击寻路同一套省法） */
-        applySolutionMove(ch) {
+        /**
+         * 走一步解法。推了箱子就全量重绘，空走一格只挪小人（和点击寻路同一套省法）。
+         * @param {string} ch 解法里的方向字符 U/D/L/R
+         * @param {boolean} [silent] true = 只改引擎状态、不刷新视图，
+         *        给 skipSolution 一口气走完剩余步骤用（几百次移动只重绘一次）
+         */
+        applySolutionMove(ch, silent) {
             const dir = SOLUTION_DIRS[ch];
             if (!dir) {
                 return false;
@@ -946,6 +960,9 @@ export default {
             const result = this.game.move(dir[0], dir[1]);
             if (!result.ok) {
                 return false;
+            }
+            if (silent) {
+                return true;
             }
             if (result.pushed) {
                 this.render();
@@ -963,8 +980,12 @@ export default {
             if (!this.solving) {
                 return;
             }
+            // 一次性走完，中间不逐步重绘：
+            // 逐步 render() 会往视图层连发上百次 setData（大地图一次就是几百个格子），
+            // 真机逻辑层会被堵住好几秒，表现成「点了跳过没反应」，还得再等它自己播完。
+            // 现在只推进引擎状态，收尾时由 finishSolution 统一重绘一次。
             while (this.solveCursor < this.solution.length) {
-                if (!this.applySolutionMove(this.solution[this.solveCursor])) {
+                if (!this.applySolutionMove(this.solution[this.solveCursor], true)) {
                     break;
                 }
                 this.solveCursor += 1;
@@ -1101,10 +1122,12 @@ export default {
 
         /** 记录触点起点，真正的判定放到 onTouchEnd（需要位移量判断点击还是滑动） */
         onTouchStart(event) {
-            // 推演期间点棋盘 = 跳过动画（直接走完剩余步骤），不是停下来。
-            // 这里不能落到下面的 stopWalk：那只会把推演打断在半路，宗师已扣却不给通关
+            // 推演期间忽略棋盘上的任何触摸。
+            // 这里以前是「一碰就跳到通关」，推演本身要十几秒，手指无意碰一下就会把剩余
+            // 步骤一口气走完并结算，表现为「小人没推完就通关了」。
+            // 现在跳过只认提示行那个按钮（skipSolution），棋盘保持不可操作。
+            // 不能在这里落 stopWalk：那会把推演打断在半路，宗师已扣却不给通关。
             if (this.solving) {
-                this.skipSolution();
                 return;
             }
             const touch = event.touches && event.touches[0];
@@ -1473,6 +1496,36 @@ export default {
     justify-content: center;
     margin-top: 8rpx;
 }
+/* 推演中的提示行：文字 + 跳过按钮并排居中。
+   不用 absolute 贴右边——提示行的实际宽度比整屏窄，按钮一贴边就会盖在文字上。
+   左右各留 40rpx 内边距：整行都是「跳过」的点击区，手指点偏一点也算数 */
+.tips-solving {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44rpx;
+    padding: 0 40rpx;
+}
+/* 跳过按钮：推演中唯一可点的控件。
+   用 view 而不是 text —— text 是行内元素，真机上只有文字那一小块能命中，
+   加 padding 撑出来的面积点不动，看着就像「点了没反应」 */
+.skip-btn {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    margin-left: 18rpx;
+    height: 40rpx;
+    padding: 0 16rpx;
+    font-size: 20rpx;
+    line-height: 1.3;
+    color: #e0b062;
+    letter-spacing: 1rpx;
+    border: 2rpx solid #6a5530;
+    border-radius: 6rpx;
+}
+.skip-btn-on {
+    background-color: rgba(224, 176, 98, 0.18);
+}
 
 .swipe {
     font-size: 20rpx;
@@ -1489,6 +1542,8 @@ export default {
     font-size: 21rpx;
     color: #e0b062;
     letter-spacing: 1rpx;
+    /* 和「跳过」并排时不能被压成两行，否则提示行会撑高、顶到方向键 */
+    white-space: nowrap;
 }
 
 /* ---------- 操作区：灰方块按钮 ---------- */
