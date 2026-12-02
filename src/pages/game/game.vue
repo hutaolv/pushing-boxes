@@ -72,16 +72,11 @@
 
         <!-- 提示行：推演中优先提示，卡死角时显示警告，否则提示两种操作方式 -->
         <view class="tips">
-            <!-- 宗师推演中：文字和「跳过」并排居中。
-                 跳过做成独立按钮，而不是「点棋盘即跳过」：推演要十几秒，
-                 手指无意碰一下棋盘就被判成跳过，会瞬间走完并弹通关，
-                 看起来像「小人没推完就通关了」。所以棋盘触摸在推演期间一律忽略。
-                 整行都可点：真机上 40rpx 高的小按钮不太好命中，点偏一点就像「没反应」；
-                 跳过只是把剩余步骤走完（不减次数、不影响成绩口径），误触也不会有损失 -->
-            <view v-if="solving" class="tips-solving" @tap="skipSolution">
-                <text class="solving mono">宗师推演中</text>
-                <view class="skip-btn" hover-class="skip-btn-on" hover-stay-time="80" @tap.stop="skipSolution">跳过</view>
-            </view>
+            <!-- 宗师推演中：只提示状态，不提供任何操作。
+                 曾经做过「跳过」按钮：真机上小按钮命中率差、点下去像没反应，
+                 而且推演本来就只有 9 秒左右，为此维护一个容易误触的入口不值当，
+                 干脆去掉。剩下的步骤在切后台时由 onHide 内部一次走完（见 runReplayToEnd） -->
+            <text v-if="solving" class="solving mono">宗师推演中 · 请稍候</text>
             <text v-else-if="stuckHint" class="stuck mono">! 有箱子卡进死角了，撤销一步</text>
             <text v-else class="swipe mono">点击格子走过去 · 也可以滑动</text>
         </view>
@@ -314,13 +309,13 @@ export default {
             pouchUsable: false,
             // 确认弹窗开关
             showPouchAsk: false,
-            // true = 正在按解法自动推演，期间锁住手动操作，点击棋盘改为跳过
+            // true = 正在按解法自动推演，期间锁住手动操作，棋盘不响应任何触摸
             solving: false,
             // 本次通关是否由宗师代劳，结算时据此决定评级与称号口径
             assistedRun: false,
             // 本次通关发放的宗师 { granted, reasons }，弹窗里展示一次
             pouchReward: null,
-            // 推演进度：已应用到第几步（skipSolution 会把它直接拉到末尾）
+            // 推演进度：已应用到第几步（runReplayToEnd 会把它直接推到末尾）
             solveCursor: 0,
         };
     },
@@ -366,9 +361,9 @@ export default {
     onHide() {
         // 切后台时停掉自动行走：定时器在后台继续跑会出现「回来发现小人自己走完了」
         // 宗师推演也走同一个定时器。不过推演是已经扣过宗师的，直接中断会让玩家白亏一个，
-        // 所以这里先跳过动画把剩余步骤一次走完，再停
+        // 所以这里先把剩余步骤一次走完（runReplayToEnd），再停
         if (this.solving) {
-            this.skipSolution();
+            this.runReplayToEnd();
         }
         this.stopWalk();
     },
@@ -810,7 +805,7 @@ export default {
             }
             // 推演中按撤销：先把推演走完再让玩家撤，避免半途改局面（解法已扣费，走完才算数）
             if (this.solving) {
-                this.skipSolution();
+                this.runReplayToEnd();
                 return;
             }
             // 先停掉自动行走，并把「走到一半」的步数结算进当前段
@@ -917,7 +912,7 @@ export default {
          * 逐格回放解法。
          * 节奏由 ASSIST_TOTAL_MS / ASSIST_STEP_MIN / ASSIST_STEP_MAX 三个常量决定：
          * 整关约 9 秒，单步夹在 90~170ms（详见文件顶部常量处的说明）。
-         * 想立刻看结果就点提示行右侧的「跳过」（skipSolution），推演期间棋盘不响应触摸。
+         * 推演期间棋盘不响应触摸，也没有「跳过」——整关只有 9 秒左右，等它走完即可。
          */
         playSolution() {
             if (!this.solving) {
@@ -929,7 +924,7 @@ export default {
                 Math.min(ASSIST_STEP_MAX, Math.round(ASSIST_TOTAL_MS / Math.max(1, moves.length)))
             );
             const tick = () => {
-                // 跳过 / 重玩 / 离开页面都会把 solving 置 false，已排队的回调据此退出
+                // 走完 / 重玩 / 离开页面都会把 solving 置 false，已排队的回调据此退出
                 if (!this.solving) {
                     return;
                 }
@@ -950,7 +945,7 @@ export default {
          * 走一步解法。推了箱子就全量重绘，空走一格只挪小人（和点击寻路同一套省法）。
          * @param {string} ch 解法里的方向字符 U/D/L/R
          * @param {boolean} [silent] true = 只改引擎状态、不刷新视图，
-         *        给 skipSolution 一口气走完剩余步骤用（几百次移动只重绘一次）
+         *        给 runReplayToEnd 一口气走完剩余步骤用（几百次移动只重绘一次）
          */
         applySolutionMove(ch, silent) {
             const dir = SOLUTION_DIRS[ch];
@@ -973,17 +968,15 @@ export default {
         },
 
         /**
-         * 跳过推演动画：把剩下的步骤一次走完再结算。
-         * 注意是「走完」而不是「放弃」——宗师已经扣了，半途中断等于白花一个。
+         * 一口气走完剩余步骤（内部用，没有对应按钮）。
+         * 两个调用点都是「不能让玩家卡在半路」的场景：切后台（onHide）、推演中按撤销。
+         * 这里不逐步重绘：一关几十次推箱就是几十次 setData（大地图每次几百个格子），
+         * 真机逻辑层会被堵住好几秒，看着像卡死。只推进引擎状态，收尾由 finishSolution 重绘一次。
          */
-        skipSolution() {
+        runReplayToEnd() {
             if (!this.solving) {
                 return;
             }
-            // 一次性走完，中间不逐步重绘：
-            // 逐步 render() 会往视图层连发上百次 setData（大地图一次就是几百个格子），
-            // 真机逻辑层会被堵住好几秒，表现成「点了跳过没反应」，还得再等它自己播完。
-            // 现在只推进引擎状态，收尾时由 finishSolution 统一重绘一次。
             while (this.solveCursor < this.solution.length) {
                 if (!this.applySolutionMove(this.solution[this.solveCursor], true)) {
                     break;
@@ -1125,7 +1118,7 @@ export default {
             // 推演期间忽略棋盘上的任何触摸。
             // 这里以前是「一碰就跳到通关」，推演本身要十几秒，手指无意碰一下就会把剩余
             // 步骤一口气走完并结算，表现为「小人没推完就通关了」。
-            // 现在跳过只认提示行那个按钮（skipSolution），棋盘保持不可操作。
+            // 现在没有「跳过」入口了，推演期间棋盘保持不可操作，等它自己走完。
             // 不能在这里落 stopWalk：那会把推演打断在半路，宗师已扣却不给通关。
             if (this.solving) {
                 return;
@@ -1496,37 +1489,6 @@ export default {
     justify-content: center;
     margin-top: 8rpx;
 }
-/* 推演中的提示行：文字 + 跳过按钮并排居中。
-   不用 absolute 贴右边——提示行的实际宽度比整屏窄，按钮一贴边就会盖在文字上。
-   左右各留 40rpx 内边距：整行都是「跳过」的点击区，手指点偏一点也算数 */
-.tips-solving {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 44rpx;
-    padding: 0 40rpx;
-}
-/* 跳过按钮：推演中唯一可点的控件。
-   用 view 而不是 text —— text 是行内元素，真机上只有文字那一小块能命中，
-   加 padding 撑出来的面积点不动，看着就像「点了没反应」 */
-.skip-btn {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    margin-left: 18rpx;
-    height: 40rpx;
-    padding: 0 16rpx;
-    font-size: 20rpx;
-    line-height: 1.3;
-    color: #e0b062;
-    letter-spacing: 1rpx;
-    border: 2rpx solid #6a5530;
-    border-radius: 6rpx;
-}
-.skip-btn-on {
-    background-color: rgba(224, 176, 98, 0.18);
-}
-
 .swipe {
     font-size: 20rpx;
     color: #5f666e;
@@ -1537,12 +1499,12 @@ export default {
     font-size: 21rpx;
     color: #e08a52;
 }
-/* 推演中的提示用金色，和「操作提示」区分：此刻玩家什么都不能做，只能等或跳过 */
+/* 推演中的提示用金色，和「操作提示」区分：此刻玩家什么都不能做，等它走完即可 */
 .solving {
     font-size: 21rpx;
     color: #e0b062;
     letter-spacing: 1rpx;
-    /* 和「跳过」并排时不能被压成两行，否则提示行会撑高、顶到方向键 */
+    /* 不允许折行，否则提示行会撑高、顶到方向键 */
     white-space: nowrap;
 }
 
