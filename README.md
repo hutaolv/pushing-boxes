@@ -295,6 +295,37 @@ itemsPerPage = itemsPerRow * rowsPerPage;
 求解器在 `tools/lib/map-solver.js`，状态 = 玩家位置 + 箱子集合，代价 = 移动步数，
 启发式是「每个目标点到最近箱子的曼哈顿距离之和」（可采纳下界），所以 `weight = 1` 时结果最优。
 
+求解流程如下（左侧是主循环，右侧是判胜后的出解与校验）：
+
+```mermaid
+flowchart TD
+    A["parseMap()<br/>字符画 → 可通行格、目标、箱子、玩家"]
+    B["初始化：箱子位置排序<br/>cost = 0，f = W·h"]
+    C["弹出 f 最小的节点"]
+    D{"所有目标都被<br/>箱子压住？"}
+    I["BFS：不推箱子时<br/>玩家走到每格要几步"]
+    J["枚举箱子 × 4 个方向<br/>cost = 走位距离 + 1"]
+    K["入堆，回到弹出"]
+    X["无解：par = 0<br/>parKind = none"]
+    E["rebuild 父链<br/>补全每次推箱前的走位"]
+    F["par = 终局节点的 cost"]
+    G["引擎回放校验<br/>必须通关且步数等于 par"]
+    H["写入 level-data<br/>界面显示「最优 N 步」"]
+
+    A --> B --> C --> D
+    D -- 否 --> I --> J --> K --> C
+    D -- 是 --> E --> F --> G --> H
+    C -. 堆空 .-> X
+
+    classDef ok stroke:#1D9E75,stroke-width:1.5px
+    classDef bad stroke:#D85A30,stroke-width:1.5px
+    class E,F,G,H ok
+    class X bad
+```
+
+图中每个框对应的代码行号见 [`docs/par-solve-flow.md`](./docs/par-solve-flow.md)，
+不方便渲染 Mermaid 的地方可以用静态图 [`docs/par-solve-flow.svg`](./docs/par-solve-flow.svg)。
+
 | parKind | 含义 | 关卡数 |
 |---|---|---|
 | `exact` | 标准 A\* 求出，**保证是最优步数** | 176 |

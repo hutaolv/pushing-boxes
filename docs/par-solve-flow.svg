@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="442" viewBox="0 0 680 442" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif">
+  <title>最优步数 par 的求解流程</title>
+  <desc>解析地图后进入 A 星主循环：弹出估值最小的节点，判胜则还原父链得到 par，否则用 BFS 算玩家可达距离后展开推箱，直到堆空或找到解。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="#8B949E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="680" height="442" fill="#FFFFFF"/>
+
+  <g>
+    <rect x="76" y="34" width="268" height="52" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+    <text x="210" y="52" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#1F2328">parseMap()</text>
+    <text x="210" y="70" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">字符画 → 可通行格、目标、箱子、玩家</text>
+  </g>
+  <line x1="210" y1="88" x2="210" y2="146" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="32" y="112" width="360" height="310" rx="16" fill="#F7F7F5" stroke="#D3D1C7" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="60" y="130" dominant-baseline="central" font-size="12" fill="#57606A">主循环</text>
+
+  <g>
+    <rect x="76" y="148" width="268" height="48" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+    <text x="210" y="166" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#1F2328">弹出 f 最小的节点</text>
+    <text x="210" y="182" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">f = cost + W · h</text>
+  </g>
+  <line x1="210" y1="198" x2="210" y2="214" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="76" y="216" width="268" height="48" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+    <text x="210" y="234" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#1F2328">所有目标都被箱子压住？</text>
+    <text x="210" y="250" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">是 → 结束搜索</text>
+  </g>
+  <line x1="210" y1="266" x2="210" y2="282" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="76" y="284" width="268" height="48" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+    <text x="210" y="302" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#1F2328">BFS 算玩家可达距离</text>
+    <text x="210" y="318" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">不推箱子时，走到每一格要几步</text>
+  </g>
+  <line x1="210" y1="334" x2="210" y2="350" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="76" y="352" width="268" height="48" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="1"/>
+    <text x="210" y="370" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#1F2328">入堆：cost = 走位距离 + 1</text>
+    <text x="210" y="386" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">回到「弹出」，直到堆空</text>
+  </g>
+
+  <polyline points="76,376 52,376 52,172 72,172" fill="none" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <line x1="346" y1="240" x2="416" y2="240" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="381" y="230" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">是</text>
+
+  <g>
+    <rect x="420" y="216" width="220" height="48" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+    <text x="530" y="234" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#1F2328">rebuild 父链</text>
+    <text x="530" y="250" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">par = 终局节点的 cost</text>
+  </g>
+  <line x1="530" y1="266" x2="530" y2="290" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="420" y="292" width="220" height="48" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+    <text x="530" y="310" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#1F2328">引擎回放校验</text>
+    <text x="530" y="326" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">必须通关，且步数等于 par</text>
+  </g>
+  <line x1="530" y1="342" x2="530" y2="366" stroke="#8B949E" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <g>
+    <rect x="420" y="368" width="220" height="48" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="1"/>
+    <text x="530" y="386" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="500" fill="#1F2328">写入关卡 par</text>
+    <text x="530" y="402" text-anchor="middle" dominant-baseline="central" font-size="12" fill="#57606A">界面显示「最优 N 步」</text>
+  </g>
+</svg>
