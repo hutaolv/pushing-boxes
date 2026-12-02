@@ -111,20 +111,26 @@
                      角标显示剩余次数（调试构建显示 ∞），次数为 0 或本关无解法时置灰。
                      规则与库存见 utils/pouch-store.js -->
                 <view
-                    :class="['action', 'action-pouch', pouchUsable ? '' : 'disabled']"
+                    :class="['action', 'action-pouch', pouchUsable && !solving ? '' : 'disabled']"
                     hover-class="action-on"
                     @tap="handlePouch"
                 >
                     <text class="act-icon">宗</text>
                     <text class="act-label">宗师</text>
-                    <text :class="['pouch-badge', pouchUsable ? '' : 'badge-off']">{{ pouchText }}</text>
+                    <!-- 角标跟按钮一起变灰：推演中按钮不可用，次数还亮着金色会显得「能点」 -->
+                    <text :class="['pouch-badge', pouchUsable && !solving ? '' : 'badge-off']">{{ pouchText }}</text>
                 </view>
-                <!-- 没有可撤销步骤时置灰并拦截点击（逻辑里 handleUndo 也会 return） -->
-                <view :class="['action', canUndo ? '' : 'disabled']" hover-class="action-on" @tap="handleUndo">
+                <!-- 没有可撤销步骤、或宗师正在推演时置灰（逻辑里 handleUndo 也会拦下来只给提示） -->
+                <view
+                    :class="['action', canUndo && !solving ? '' : 'disabled']"
+                    hover-class="action-on"
+                    @tap="handleUndo"
+                >
                     <text class="act-icon">↺</text>
                     <text class="act-label mono">撤销</text>
                 </view>
-                <view class="action" hover-class="action-on" @tap="handleRestart">
+                <!-- 推演中重玩会打断已扣费的宗师，一并置灰 -->
+                <view :class="['action', solving ? 'disabled' : '']" hover-class="action-on" @tap="handleRestart">
                     <text class="act-icon">⟳</text>
                     <text class="act-label mono">重玩</text>
                 </view>
@@ -231,6 +237,12 @@ const SOLUTION_DIRS = {
     L: [0, -1],
     R: [0, 1],
 };
+
+/**
+ * 推演期间点了任何操作入口（棋盘、方向键、宗师、撤销、重玩）时的统一提示。
+ * 走 hint() 而不是 showToast：hint 内部有 1.5 秒节流，连续乱点不会刷屏一片 toast。
+ */
+const SOLVING_TIP = '宗师正在推演中~~';
 
 /**
  * 宗师代劳的推演节奏（单步间隔，毫秒）
@@ -776,8 +788,10 @@ export default {
             if (!this.game || this.showWin) {
                 return;
             }
-            // 推演期间不接受手动输入：两股操作同时改局面会让解法从下一步起全部错位
+            // 推演期间不接受手动输入：两股操作同时改局面会让解法从下一步起全部错位。
+            // 但别静默丢弃——按了没反应玩家会以为卡死，给一句提示
             if (this.solving) {
+                this.hint(SOLVING_TIP);
                 return;
             }
             // 手动一步会打断自动行走；同时清掉「整段」语义，
@@ -803,9 +817,11 @@ export default {
             if (!this.game || this.showWin) {
                 return;
             }
-            // 推演中按撤销：先把推演走完再让玩家撤，避免半途改局面（解法已扣费，走完才算数）
+            // 推演中按撤销：直接拦下来。
+            // 以前这里会「把剩余步骤走完」，看起来像点一下撤销就通关了，容易误以为是 bug，
+            // 而且推演本来就会自己走完，快进没有意义——只提示，等它播完再撤
             if (this.solving) {
-                this.runReplayToEnd();
+                this.hint(SOLVING_TIP);
                 return;
             }
             // 先停掉自动行走，并把「走到一半」的步数结算进当前段
@@ -829,13 +845,11 @@ export default {
             if (!this.game) {
                 return;
             }
-            // 推演期间按重玩：先停下推演，否则定时器会继续在新局面上走旧解法
+            // 推演期间按重玩：拦下来。
+            // 停掉推演等于把刚扣的宗师白扔，而且玩家看到的只是「局面突然回到开局」
             if (this.solving) {
-                this.solving = false;
-                if (this.walkTimer) {
-                    clearTimeout(this.walkTimer);
-                    this.walkTimer = null;
-                }
+                this.hint(SOLVING_TIP);
+                return;
             }
             // 重玩后撤销栈本来就空了，整段撤销的记账也要一起清掉
             this.stopWalk();
@@ -865,7 +879,12 @@ export default {
 
         /** 点宗师按钮：先弹确认。确认框里写清了「代劳拿不到技术类称号」，不能省这一步 */
         handlePouch() {
-            if (!this.game || this.showWin || this.solving) {
+            if (!this.game || this.showWin) {
+                return;
+            }
+            // 推演中不能再开一次，提示一句而不是当成没点
+            if (this.solving) {
+                this.hint(SOLVING_TIP);
                 return;
             }
             if (!this.solution) {
@@ -912,7 +931,9 @@ export default {
          * 逐格回放解法。
          * 节奏由 ASSIST_TOTAL_MS / ASSIST_STEP_MIN / ASSIST_STEP_MAX 三个常量决定：
          * 整关约 9 秒，单步夹在 90~170ms（详见文件顶部常量处的说明）。
-         * 推演期间棋盘不响应触摸，也没有「跳过」——整关只有 9 秒左右，等它走完即可。
+         * 推演期间棋盘、方向键、宗师/撤销/重玩一律不生效，点下去只弹一句 SOLVING_TIP：
+         * 局面必须和推演进度严格对齐，中途改一步后面整条解法就全错位了。
+         * 也没有「跳过」——整关只有 9 秒左右，等它走完即可。
          */
         playSolution() {
             if (!this.solving) {
@@ -968,8 +989,9 @@ export default {
         },
 
         /**
-         * 一口气走完剩余步骤（内部用，没有对应按钮）。
-         * 两个调用点都是「不能让玩家卡在半路」的场景：切后台（onHide）、推演中按撤销。
+         * 一口气走完剩余步骤（内部用，没有对应按钮，玩家也触发不到）。
+         * 唯一的调用点是切后台（onHide）：定时器在后台会被挂起，回来时推演可能停在半路，
+         * 而宗师已经扣过了，所以离开前先把剩余步骤走完，保证「扣了就一定给通关」。
          * 这里不逐步重绘：一关几十次推箱就是几十次 setData（大地图每次几百个格子），
          * 真机逻辑层会被堵住好几秒，看着像卡死。只推进引擎状态，收尾由 finishSolution 重绘一次。
          */
@@ -1115,12 +1137,14 @@ export default {
 
         /** 记录触点起点，真正的判定放到 onTouchEnd（需要位移量判断点击还是滑动） */
         onTouchStart(event) {
-            // 推演期间忽略棋盘上的任何触摸。
+            // 推演期间棋盘不接受操作，但碰一下要给提示。
             // 这里以前是「一碰就跳到通关」，推演本身要十几秒，手指无意碰一下就会把剩余
-            // 步骤一口气走完并结算，表现为「小人没推完就通关了」。
-            // 现在没有「跳过」入口了，推演期间棋盘保持不可操作，等它自己走完。
-            // 不能在这里落 stopWalk：那会把推演打断在半路，宗师已扣却不给通关。
+            // 步骤一口气走完并结算，表现为「小人没推完就通关了」；后来一度完全静默，
+            // 又变成「点了没反应」。现在统一走 hint（内部 1.5 秒节流），既不改变局面，
+            // 也让玩家知道此刻在等宗师。不能在这里落 stopWalk：那会把推演打断在半路，
+            // 宗师已扣却不给通关。
             if (this.solving) {
+                this.hint(SOLVING_TIP);
                 return;
             }
             const touch = event.touches && event.touches[0];
