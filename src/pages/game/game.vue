@@ -180,14 +180,18 @@
                 </view>
 
                 <!-- 只有本次通关新解锁的称号才会出现在这里 -->
-                <view v-if="newHonors.length" class="new-honor">
+                <view v-if="shownHonors.length" class="new-honor">
                     <view class="new-honor-title">解锁新称号</view>
-                    <view class="new-honor-item" v-for="honor in newHonors" :key="honor.key">
+                    <view class="new-honor-item" v-for="honor in shownHonors" :key="honor.key">
                         <view class="new-honor-emblem">{{ honor.emblem }}</view>
                         <view class="new-honor-main">
                             <view class="new-honor-name">{{ honor.name }}</view>
                             <view class="new-honor-desc">{{ honor.desc }}</view>
                         </view>
+                    </view>
+                    <!-- 超出 3 枚的部分汇总成一行：卡片高度封顶 86vh，全部铺开会把按钮挤到屏幕外 -->
+                    <view v-if="honorMore" class="new-honor-more" @tap="handleHonorsWall">
+                        还有 {{ honorMore }} 枚新称号 · 去称号墙查看 ›
                     </view>
                 </view>
 
@@ -295,6 +299,11 @@ export default {
             winComment: '',
             // 本次通关新解锁的称号，通关弹窗里展示一次，不持久化
             newHonors: [],
+            // 弹窗里完整展示的那几枚（最多 3 枚）。一次通关可能同时解锁 5~8 枚，
+            // 全铺出来会把「下一关」按钮顶出屏幕，详见 handleWin 里的说明
+            shownHonors: [],
+            // 超出 3 枚的部分只报数量，引导去称号墙看，不再逐条占高度
+            honorMore: 0,
             isLast: false,
             // ---- 点击寻路相关 ----
             // 棋盘（.board）在屏幕上的位置，点击时用它把触点换算成行列；onReady / 尺寸变化时重测
@@ -416,6 +425,9 @@ export default {
             this.isLast = level.id >= LEVEL_COUNT;
             this.showWin = false;
             this.newHonors = [];
+            // 换关时一并清掉结算弹窗里的称号展示，避免上一关的列表在新关卡结算前被复用
+            this.shownHonors = [];
+            this.honorMore = 0;
             // 换关必须清掉上一关的宗师状态，否则「是否代劳」会串到新关卡上
             this.assistedRun = false;
             this.showPouchAsk = false;
@@ -1108,6 +1120,13 @@ export default {
             this.gradeClass = gradeClass;
             this.winComment = comment;
             this.newHonors = newHonors;
+            // 一次通关同时解锁多枚是常态：首关完美通关就是 4 枚
+            // （见习搬运工 + 精算师 + 一次成型 + 一击必中），
+            // 打到中后段遇到「全通 + 全最优 + 零撤销 + 零代劳」还会再加隐藏称号。
+            // 卡片是 max-height: 86vh 且不带滚动，全部铺出来会把「下一关」按钮顶到屏幕外，
+            // 玩家点不到按钮就会被卡在结算页。所以只完整展示 3 枚，其余汇总一行。
+            this.shownHonors = newHonors.slice(0, 3);
+            this.honorMore = Math.max(0, newHonors.length - 3);
             this.showWin = true;
             this.buzz();
         },
@@ -1117,6 +1136,8 @@ export default {
             this.game.restart();
             this.showWin = false;
             this.newHonors = [];
+            this.shownHonors = [];
+            this.honorMore = 0;
             this.pouchReward = null;
             // 再玩一次是全新一轮：上一轮如果是宗师代劳，标记必须清掉，
             // 否则这一次亲手走完仍会被按「代劳」结算，白白拿不到评级
@@ -1136,6 +1157,17 @@ export default {
                 return;
             }
             this.startLevel(this.levelId + 1);
+        },
+
+        /**
+         * 结算弹窗里「还有 N 枚新称号」那一行：跳称号墙看全集。
+         * 用 navigateTo 而不是 redirectTo——玩家看完还能退回这一页继续「下一关」，
+         * 而这时的局面已经通关，退回来点按钮也不会重复结算（handleWin 前有 showWin 拦截）。
+         */
+        handleHonorsWall() {
+            uni.navigateTo({
+                url: '/pages/honors/honors',
+            });
         },
 
         /**
@@ -1737,6 +1769,12 @@ export default {
 .win-card {
     width: 100%;
     max-height: 86vh;
+    /* 兜底滚动：正常情况下称号区已经限了 3 枚，内容不会超；
+       但极端小屏（屏幕高度折算成 rpx 很小时）仍可能顶出去，
+       没有这行的话溢出内容会盖到屏幕外，「下一关」按钮就点不到了。
+       小程序端 view 不支持 overflow 滚动，靠上面限条数来保证高度 */
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     padding: 44rpx 32rpx 30rpx;
     border-radius: 18rpx;
     background-color: #25282c;
@@ -1886,6 +1924,16 @@ export default {
     margin-top: 4rpx;
     font-size: 22rpx;
     color: #a08a63;
+}
+
+/* 「还有 N 枚」那一行：做成可点的引导，颜色比正文亮一点 */
+.new-honor-more {
+    margin-top: 16rpx;
+    padding-top: 14rpx;
+    border-top: 2rpx dashed #4a3b26;
+    font-size: 21rpx;
+    color: #c79a52;
+    letter-spacing: 1rpx;
 }
 
 /* ---------- 宗师确认弹窗 ---------- */
