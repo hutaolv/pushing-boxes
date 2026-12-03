@@ -3,7 +3,7 @@
         <!-- 首屏标题区：砖墙压条是全局贴图 .tile-wall 复用的 -->
         <view class="hero">
             <view class="kicker">经典解谜 · 只能推，不能拉</view>
-            <view class="title">推箱子</view>
+            <view class="title">一步一箱</view>
             <view class="brick-line tile-wall"></view>
             <view class="subtitle">把所有木箱推到目标点上，一步也别浪费。</view>
         </view>

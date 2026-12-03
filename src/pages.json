@@ -3,7 +3,7 @@
         {
             "path": "pages/index/index",
             "style": {
-                "navigationBarTitleText": "推箱子"
+                "navigationBarTitleText": "一步一箱"
             }
         },
         {
@@ -15,7 +15,7 @@
         {
             "path": "pages/game/game",
             "style": {
-                "navigationBarTitleText": "推箱子",
+                "navigationBarTitleText": "一步一箱",
                 "disableScroll": true
             }
         },
@@ -28,7 +28,7 @@
     ],
     "globalStyle": {
         "navigationBarTextStyle": "white",
-        "navigationBarTitleText": "推箱子",
+        "navigationBarTitleText": "一步一箱",
         "navigationBarBackgroundColor": "#1b1d20",
         "backgroundColor": "#1b1d20",
         "backgroundColorTop": "#1b1d20",

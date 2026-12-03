@@ -464,8 +464,9 @@ export default {
                     : '--'
                 : this.parText;
 
+            // 导航栏标题跟小程序名保持一致，玩家从分享卡片进来时对得上号
             uni.setNavigationBarTitle({
-                title: '推箱子',
+                title: '一步一箱',
             });
 
             this.computeLayout();
@@ -1345,14 +1346,14 @@ export default {
         // 但 path 故意不给 /pages/game/game?level=N：对方大概率没解锁这一关，
         // onLoad 的解锁校验会把他直接弹回选关页，等于分享了个死链，所以统一落到首页。
         return shareMessage(
-            '推箱子第 ' + this.levelPad + ' 关「' + this.levelName + '」，你能过吗？'
+            '一步一箱第 ' + this.levelPad + ' 关「' + this.levelName + '」，你能过吗？'
         );
     },
 
     onShareTimeline() {
         // 朋友圈入口只有定义了本方法才会出现在胶囊菜单里
         return shareTimeline(
-            '推箱子第 ' + this.levelPad + ' 关「' + this.levelName + '」，你能过吗？'
+            '一步一箱第 ' + this.levelPad + ' 关「' + this.levelName + '」，你能过吗？'
         );
     },
 };

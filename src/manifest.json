@@ -1,7 +1,7 @@
 {
-    "name": "推箱子",
+    "name": "一步一箱",
     "appid": "",
-    "description": "只能推，不能拉的经典推箱子，通关可获得荣誉称号",
+    "description": "只能推，不能拉的经典仓库解谜，通关可获得荣誉称号",
     "versionName": "1.0.0",
     "versionCode": "100",
     "transformPx": false,
@@ -36,7 +36,7 @@
         "usingComponents": true
     },
     "h5": {
-        "title": "推箱子",
+        "title": "一步一箱",
         "router": {
             "mode": "hash"
         }

@@ -110,12 +110,12 @@ export default {
 
     onShareAppMessage() {
         // 称号是玩家最愿意晒的东西，标题直接带数量；落地页仍是首页
-        return shareMessage('我的推箱子称号：已拿到 ' + this.unlockedCount + ' 个');
+        return shareMessage('我的一步一箱称号：已拿到 ' + this.unlockedCount + ' 个');
     },
 
     onShareTimeline() {
         // 朋友圈入口只有定义了本方法才会出现在胶囊菜单里
-        return shareTimeline('我的推箱子称号：已拿到 ' + this.unlockedCount + ' 个');
+        return shareTimeline('我的一步一箱称号：已拿到 ' + this.unlockedCount + ' 个');
     },
 };
 </script>
