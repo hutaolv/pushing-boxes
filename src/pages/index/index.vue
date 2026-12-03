@@ -47,6 +47,19 @@
             <view v-if="allCleared" class="all-clear">全部通关 · 去称号墙看看</view>
         </view>
 
+        <!-- 每日签到：宗师不再自动发放，必须玩家点一下才算领到。
+             这样「当天不领就作废」才是一次玩家可见的取舍，也让首页每天有回来的理由。
+             已签到时按钮置灰但仍可点——点一下给一句「明天再来」比彻底没反应更好懂。 -->
+        <view class="checkin panel" :class="checkedToday ? 'is-done' : ''" @tap="handleCheckIn">
+            <view class="checkin-left">
+                <view class="checkin-title">每日签到<text class="checkin-badge mono">宗师 +1</text></view>
+                <view class="checkin-desc">{{ checkInDesc }}</view>
+            </view>
+            <view class="checkin-btn" :class="checkedToday || pouchUnlimited ? 'is-off' : ''">
+                {{ checkInLabel }}
+            </view>
+        </view>
+
         <!-- 两个入口：关卡选择 / 称号墙 -->
         <view class="entry-row">
             <view class="entry panel" @tap="handleLevels">
@@ -93,6 +106,12 @@ import { summarize, evaluate } from '@/utils/honors';
 import { isStrictUnlock } from '@/utils/app-config';
 // 分享文案与落地页统一在 share.js 里定义，四个页面共用同一套
 import { shareMessage, shareTimeline } from '@/utils/share';
+// 每日签到：宗师库存的读取与领取都在 pouch-store，首页只负责展示与触发
+import {
+    status as pouchStatus,
+    checkIn as pouchCheckIn,
+    isUnlimited as pouchIsUnlimited,
+} from '@/utils/pouch-store';
 
 const RULES = [
     {
@@ -123,6 +142,11 @@ export default {
             honorText: '0/9',
             allCleared: false,
             rules: RULES,
+            // 签到卡片的三个展示字段：是否已签、按钮文案、说明行文案
+            checkedToday: false,
+            pouchUnlimited: false,
+            checkInLabel: '领取',
+            checkInDesc: '',
         };
     },
 
@@ -179,6 +203,61 @@ export default {
             this.continueLabel = label;
             this.honorText = unlockedHonors + '/' + list.length;
             this.allCleared = allCleared;
+            // 宗师存量与签到状态：放在同一次刷新里，避免首页出现「按钮已签、说明还没更新」的中间态
+            this.refreshCheckIn();
+        },
+
+        /**
+         * 刷新签到卡片。只读不写——真正发放只发生在 handleCheckIn，
+         * 所以进首页不会让次数凭空变多。
+         *
+         * 文案要点：签到领的那一份**当天不用就作废**，永久次数不会。
+         * 只显示一个「共 N 次」会让玩家以为都能存到明天，所以下面几种状态
+         * 都把「当日」和「永久」分开说清楚。
+         */
+        refreshCheckIn() {
+            this.pouchUnlimited = pouchIsUnlimited();
+            const state = pouchStatus();
+            this.checkedToday = state.checked;
+
+            if (state.unlimited) {
+                // 调试构建提示「不限」，否则会让人以为还能再领一个
+                this.checkInLabel = '不限';
+                this.checkInDesc = '调试构建 · 宗师不限次数，不需要签到';
+                return;
+            }
+            if (!state.checked) {
+                this.checkInLabel = '领取';
+                this.checkInDesc = '签到领 1 次宗师 · 当天不领就作废';
+                return;
+            }
+
+            this.checkInLabel = '已签到';
+            if (state.daily > 0 && state.permanent > 0) {
+                // 两种次数并存：明说哪一份今晚会没
+                this.checkInDesc = '当日 ' + state.daily + ' 次今天不用就作废 · 共 ' + state.total + ' 次';
+            } else if (state.daily > 0) {
+                this.checkInDesc = '今天不用就作废 · 当前宗师 ' + state.total + ' 次';
+            } else if (state.permanent > 0) {
+                // 当日的已经用掉了，剩下的都是不过期的永久次数
+                this.checkInDesc = '今日次数已用完 · 永久剩余 ' + state.permanent + ' 次';
+            } else {
+                this.checkInDesc = '今日次数已用完 · 明天再来';
+            }
+        },
+
+        /** 点签到：真正在这里发次数，重复点只提示不发 */
+        handleCheckIn() {
+            const result = pouchCheckIn();
+            if (result.ok) {
+                uni.showToast({ title: '签到成功 · 宗师 +' + result.granted, icon: 'none' });
+            } else if (result.reason === 'done') {
+                uni.showToast({ title: '今天已经签到过了，明天再来', icon: 'none' });
+            } else {
+                // unlimited：调试构建本来就不限次数，不需要提示成功
+                uni.showToast({ title: '调试构建不限次数', icon: 'none' });
+            }
+            this.refreshCheckIn();
         },
 
         /** 主按钮：跳到 continueLevel（正式玩法是下一个未解锁关，测试模式是第一个没通的关） */
@@ -371,6 +450,77 @@ export default {
     font-size: 20rpx;
     color: #7b828a;
     letter-spacing: 1rpx;
+}
+
+/* ---------- 每日签到 ---------- */
+
+/* 横向一条：左边文案、右边领取按钮，和进度卡、入口卡保持同一套深色面板语言 */
+.checkin {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 20rpx;
+    padding: 24rpx 26rpx;
+}
+
+/* 已签到时整条压暗一点，但仍保留可点反馈：
+   玩家点它是想确认「确实领过了」，没有反应会被当成按钮坏了 */
+.checkin.is-done {
+    background-color: #22252a;
+}
+
+.checkin-left {
+    flex: 1;
+    min-width: 0;
+    padding-right: 18rpx;
+}
+
+.checkin-title {
+    display: flex;
+    align-items: center;
+    font-size: 29rpx;
+    font-weight: 700;
+    color: #eae8e3;
+}
+
+/* 「宗师 +1」小标签：品牌金色描边，和称号墙的角标同一语汇 */
+.checkin-badge {
+    margin-left: 12rpx;
+    padding: 0 8rpx;
+    font-size: 19rpx;
+    letter-spacing: 0;
+    color: #c9a469;
+    background-color: rgba(224, 176, 98, 0.12);
+    border: 2rpx solid #6a5530;
+    border-radius: 4rpx;
+}
+
+.checkin-desc {
+    margin-top: 8rpx;
+    font-size: 23rpx;
+    color: #8c939b;
+    /* 说明行可能带次数，窄屏放不下时截断而不是撑高整卡 */
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* 领取按钮：实心金，是全页第二重要的动作（第一是「继续」主按钮） */
+.checkin-btn {
+    flex-shrink: 0;
+    padding: 12rpx 26rpx;
+    font-size: 24rpx;
+    font-weight: 700;
+    color: #201a10;
+    background-color: #e0b062;
+    border-radius: 10rpx;
+}
+
+/* 已签到 / 不限次数：退成描边，避免和「还能领」的实心金混淆 */
+.checkin-btn.is-off {
+    color: #6b7278;
+    background-color: transparent;
+    border: 2rpx solid #3a3f45;
 }
 
 /* ---------- 入口 ---------- */

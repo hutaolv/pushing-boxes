@@ -145,6 +145,7 @@
                 <view class="pouch-desc">小人会从第一步重来，按最优路线把本关推完。</view>
                 <view class="pouch-note">
                     用宗师过关照样计入通关、解锁下一关，但拿不到「最优」「一次成型」称号——想拿得自己再打一遍。
+                    签到领的次数当天不用会作废，永久次数不会。
                 </view>
                 <view class="pouch-stock">剩余 <text class="pouch-stock-num mono">{{ pouchText }}</text></view>
                 <view class="win-actions">
@@ -217,10 +218,10 @@ import { evaluate } from '@/utils/honors';
 import { isLevelLocked } from '@/utils/app-config';
 // 分享文案 / 落地页统一走 share.js，避免各页写各自的标题和 path
 import { shareMessage, shareTimeline } from '@/utils/share';
-// 宗师：离线解法（按原始关号索引）+ 库存（每日 / 首次 S / 每 10 关发放）
+// 宗师：离线解法（按原始关号索引）+ 库存（每日签到 / 首次 S / 每 10 关发放）
 import { getSolution } from '@/utils/level-solutions';
 import {
-    claimDaily,
+    available as pouchAvailable,
     consume as consumePouch,
     isUnlimited as pouchIsUnlimited,
     rewardOnClear,
@@ -355,8 +356,8 @@ export default {
     },
 
     onShow() {
-        // 每日宗师是「按天发放、跨天作废」，从后台切回来时日期可能已经变了，
-        // 每次进前台都补领一次（claimDaily 幂等，同一天不会多给）
+        // 宗师改成「每日签到」后不再自动补领，这里只读当前存量。
+        // 之所以仍然挂在 onShow：签到是在首页完成的，从首页签到后跳进来要能立刻看到新的次数
         this.refreshPouch();
     },
 
@@ -869,8 +870,9 @@ export default {
          */
         refreshPouch() {
             this.pouchUnlimited = pouchIsUnlimited();
-            // claimDaily 幂等：同一天重复调用不会多发，跨天才会补当日额度
-            this.pouchCount = this.pouchUnlimited ? Infinity : claimDaily();
+            // 只读存量，不再顺手领取：签到是玩家在首页点的显式动作，
+            // 在对局页后台把次数补上会让「签到」这个设计失去意义
+            this.pouchCount = this.pouchUnlimited ? Infinity : pouchAvailable();
             this.pouchText = this.pouchUnlimited ? '∞' : String(this.pouchCount);
             // 本关没有解法时也要置灰：测试版里有 475 关算不出步数，它们没有离线走法
             this.pouchUsable =
@@ -892,7 +894,9 @@ export default {
                 return;
             }
             if (!this.pouchUsable) {
-                uni.showToast({ title: '宗师次数用完了，每天送 1 次', icon: 'none' });
+                // 次数不再自动发放，用完了只能回去签到（或等首次 S / 里程碑奖励）。
+                // 补一句「当天有效」：签到领的那份今晚就过期，别让玩家以为可以攒着
+                uni.showToast({ title: '宗师次数用完了，去首页签到领 1 次（当天有效）', icon: 'none' });
                 return;
             }
             this.showPouchAsk = true;

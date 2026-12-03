@@ -2,7 +2,7 @@
  * 宗师库存：卡关代推道具「宗师」的存量与发放
  * ------------------------------------------------------------------
  * 规则（按产品定义，改动请同步 README「宗师」一节）：
- *   1. 每天自动获得 1 次「宗师出手」机会，**当天不用就作废**，不累积；
+ *   1. 每天可**手动签到**领取 1 次「宗师出手」机会，**当天不领不用就作废**，不累积；
  *   2. 某关**首次**拿到 S 评价，永久 +1；
  *   3. 累计通关数每跨过 10 的倍数，永久 +1；
  *   4. 调试构建（测试版 / open 构建）不限次数，方便验收关卡。
@@ -30,7 +30,7 @@ const STORAGE_KEY = 'sokoban:pouch:v1:' + PROFILE;
 // 以后调成 5 关一个只改这里
 const CLEAR_MILESTONE = 10;
 
-// 每日赠送的数量。当前规则是 1 个/天；留成常量是为了以后能改成「周末 2 个」这类规则
+// 每日签到赠送的数量。当前是 1 个/天；留成常量是为了以后能改成「周末 2 个」这类规则
 const DAILY_GRANT = 1;
 
 function createEmpty() {
@@ -108,6 +108,27 @@ function dailyValid(state) {
 }
 
 /**
+ * 一次性取回库存明细，供界面区分「当日次数」和「永久次数」。
+ * 为什么要拆开返回：界面上要提示「今天不用就作废」，只给一个总数说不清
+ * 哪一份会过期——玩家只看到「共 3 次」，就不知道其中 1 次今晚会没。
+ * @returns {{unlimited:boolean, checked:boolean, daily:number, permanent:number, total:number}}
+ */
+function status() {
+    if (isUnlimited()) {
+        return { unlimited: true, checked: false, daily: 0, permanent: 0, total: Infinity };
+    }
+    const state = load();
+    const daily = dailyValid(state);
+    return {
+        unlimited: false,
+        checked: state.dailyDate === todayKey(),
+        daily,
+        permanent: state.permanent,
+        total: state.permanent + daily,
+    };
+}
+
+/**
  * 当前可用数量。
  * 不限次数时返回 Infinity，调用方据此显示「不限」而不是数字。
  * @returns {number}
@@ -121,27 +142,41 @@ function available() {
 }
 
 /**
- * 领取当天的宗师（幂等：同一天重复调用不会多给）。
- * 在进入对局页 / 首页时调用即可，不需要定时器。
- * 返回领取后的可用数量，方便页面直接刷新显示。
- * @returns {number}
+ * 今天是否已经签到过。
+ * 签到是**手动**动作：dailyDate 只有在玩家点了签到之后才会写成今天，
+ * 所以这个判断同时也是「还能不能再领」的答案，首页据此切换按钮状态。
+ * @returns {boolean}
  */
-function claimDaily() {
+function checkedToday() {
+    return load().dailyDate === todayKey();
+}
+
+/**
+ * 每日签到：显式领取当天的那 1 次宗师。
+ *
+ * 与旧的 claimDaily 的区别：**不再自动发放**。旧实现会在进对局页 / 切回前台时静默补上，
+ * 玩家既没有感知（次数凭空多了 1），也失去了「今天回来看一眼」的理由；
+ * 现在只有点签到才会写盘，dailyDate 也只在那一刻更新。
+ *
+ * @returns {{ok:boolean, reason:string, granted:number, total:number}}
+ *   ok=false 时 reason 说明原因：'done' = 今天已签到，'unlimited' = 调试构建不限次数
+ */
+function checkIn() {
     if (isUnlimited()) {
-        return Infinity;
+        return { ok: false, reason: 'unlimited', granted: 0, total: Infinity };
     }
     const state = load();
     const today = todayKey();
     if (state.dailyDate === today) {
-        // 今天已经领过。注意这里**不能**把 daily 补回 1：
-        // 今天已经用掉的那一个不该在下次进页面时复活
-        return state.permanent + state.daily;
+        // 今天已签到。注意这里**不能**把 daily 补回 DAILY_GRANT：
+        // 签到领的那一份可能已经被用掉了，补回来等于无限刷
+        return { ok: false, reason: 'done', granted: 0, total: state.permanent + state.daily };
     }
-    // 跨天了：旧的当日额度直接覆盖（没用掉就作废），换成今天的
+    // 跨天（或首次）：旧的当日额度直接覆盖——没领 / 没用的都作废，换成今天的这一份
     state.daily = DAILY_GRANT;
     state.dailyDate = today;
     save(state);
-    return state.permanent + state.daily;
+    return { ok: true, reason: '', granted: DAILY_GRANT, total: state.permanent + state.daily };
 }
 
 /**
@@ -221,10 +256,13 @@ function rewardOnClear(levelId, gotS, clearedCount, assisted) {
 export {
     STORAGE_KEY,
     CLEAR_MILESTONE,
+    DAILY_GRANT,
     createEmpty,
     load,
     available,
-    claimDaily,
+    status,
+    checkedToday,
+    checkIn,
     consume,
     rewardOnClear,
     isUnlimited,
