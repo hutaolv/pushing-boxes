@@ -1075,9 +1075,16 @@ export default {
             );
 
             // 宗师发放：首次 S 与「每 10 关」两个渠道。
-            // 代劳拿不到 S，所以 gotS 只在本人走出最优时为真
+            // 代劳拿不到 S，所以 gotS 只在本人走出最优时为真。
+            // 末尾的 assisted 也要传：代劳会作废本关的「首次 S」名额，
+            // 否则「代劳一次 → 照最优路线重玩拿 S → 又补回一次」可以无限循环
             const clearedCount = Object.keys(saved.progress.levels || {}).length;
-            this.pouchReward = rewardOnClear(this.levelId, !assisted && grade === 'S', clearedCount);
+            this.pouchReward = rewardOnClear(
+                this.levelId,
+                !assisted && grade === 'S',
+                clearedCount,
+                assisted
+            );
             this.refreshPouch();
 
             if (saved.isNewBest && saved.record && saved.record.clears > 1) {

@@ -172,17 +172,29 @@ function consume() {
 /**
  * 通关后结算奖励。两个渠道都在这里发，页面只需要调一次。
  * @param {number} levelId 本次通关的关卡号
- * @param {boolean} gotS 本次是否拿到 S 评价
+ * @param {boolean} gotS 本次是否拿到 S 评价（代劳的调用方必须传 false）
  * @param {number} clearedCount 通关后的累计通关数（progress 里 levels 的条数）
+ * @param {boolean} assisted 本次是否由宗师代劳
  * @returns {{granted:number, reasons:string[]}} 本次发放数量与来源，用于弹窗提示
  */
-function rewardOnClear(levelId, gotS, clearedCount) {
+function rewardOnClear(levelId, gotS, clearedCount, assisted) {
     const state = load();
     const reasons = [];
     let granted = 0;
+    const key = String(levelId);
+
+    // 代劳过的关卡，直接作废它的「首次 S」名额。
+    // sAwarded 的语义因此是「这关的 S 奖励名额已用掉」，而不是「已经发过奖」。
+    //
+    // 为什么必须堵：宗师走的就是最优路线，玩家只要记住路线重玩一遍，几乎必然拿到 S。
+    // 若不作废，就会形成「消耗 1 个代劳 → 重玩拿 S → 又补回 1 个」的闭环，
+    // 库存永远不见底，等于无限代推。
+    // 作废只影响「发不发宗师」：重玩拿 S 时评级 S、bestSteps、perfect 与相关称号照常生效。
+    if (assisted) {
+        state.sAwarded[key] = true;
+    }
 
     // 渠道一：首次 S。按关卡号记账，同一关第二次拿 S 不再发
-    const key = String(levelId);
     if (gotS && !state.sAwarded[key]) {
         state.sAwarded[key] = true;
         granted += 1;
@@ -197,7 +209,9 @@ function rewardOnClear(levelId, gotS, clearedCount) {
         reasons.push('通关 ' + state.milestonePaid * CLEAR_MILESTONE + ' 关');
     }
 
-    if (granted > 0) {
+    // 代劳时 granted 恒为 0，但上面「作废名额」的修改必须落盘：
+    // 只在 granted > 0 时 save，作废就只存在于内存里，下次读回来名额又是可用的
+    if (granted > 0 || assisted) {
         state.permanent += granted;
         save(state);
     }
