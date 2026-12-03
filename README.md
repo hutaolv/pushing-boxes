@@ -29,6 +29,41 @@
 - **落点一直闪烁**：从点击起，目标格就保持高亮闪烁，直到走到或被手动操作打断才淡出。大地图单格只有 8px，靠这个确认「我要去的是哪一格」、路上有没有点偏。
 - **每一步都正常计步**，评级基准不变——想拿 S 还是得自己规划路线，自动寻路只负责「走过去」。
 
+## 音效
+
+七个音效，全部由 `tools/gen-sfx.cjs` **现场合成**，不依赖任何外来素材、没有版权问题，
+文件在 `src/static/sfx/*.wav`，合计约 91KB。
+
+| 文件 | 触发时机 | 时长 |
+|---|---|---|
+| `step.wav` | 走一格（方向键、滑动、点击寻路每一步都算） | 80 ms |
+| `push.wav` | 推箱子，且箱子没推到目标点上 | 170 ms |
+| `place.wav` | 把箱子推上目标点（清脆铃音，不用看屏幕也知道踩中了） | 400 ms |
+| `undo.wav` | 撤销 / 重玩 | 200 ms |
+| `block.wav` | 撞墙、推不动、点到走不通的格子 | 110 ms |
+| `win.wav` | 通关结算 | 1250 ms |
+| `pouch.wav` | 宗师开始推演 | 700 ms |
+
+**开关**在对局页 HUD 右上角（关卡名右边那个 ♪），状态存在 `sokoban:sfx:v1`，默认开启。
+这个键不带 `:prod` / `:test` 后缀——它是「这台设备要不要出声」的偏好，不是游戏进度，
+换构建不该让玩家重新静音一次。
+
+几个实现上的取舍：
+
+- **用 `uni.createInnerAudioContext` 而不是 H5 的 `Audio`**：小程序里没有 `Audio` 构造函数，只有
+  `wx.createInnerAudioContext`，uni 把它抹平成同一套 API，两端一份代码。
+- **每种音效轮转一个 1~2 个实例的小池**（`src/utils/sfx.js` 的 `pool`）：`InnerAudioContext`
+  没有"原子地从头再放一次"的操作，连续触发时后一次会把前一次掐断成 `AbortError`（真机表现为这个音根本不响）。
+- **播放前不要 `stop()`**：`stop()` 内部是 pause + 归零，会把上一次还没落定的 `play()` Promise
+  打成 `AbortError`。实测改成只调 `play()` 后，一整关 33 步 28 次播放的 abort 数从 18 降到 0。
+- **`minGap` 限流**：撞墙音 220ms、通关音 600ms。贴着墙连按方向键不会变成机关枪。
+- **iOS 跟随系统静音键**（`obeyMuteSwitch` 保持默认 true）：手机静音时游戏不出声，这是符合预期的行为。
+- **离开对局页 `dispose()`**：音频上下文是原生实例，不释放会随着进出对局页越积越多。
+- **音效不参与任何判定**：所有播放都包在 try/catch 里，没声音、播放失败都不影响玩法。
+
+改音色就改 `tools/gen-sfx.cjs` 里对应的合成函数，然后重跑 `node tools/gen-sfx.cjs`。
+噪声用固定种子，同样的参数每次生成的文件字节完全一致，不会在 git 里显示成"全部重写"。
+
 ## 宗师（卡关代推）
 
 想尽办法都过不去时，操作区右上角的**宗师**会让小人从第一步重来，按离线算好的最优路线把整关推完。
@@ -277,6 +312,7 @@ strictUnlock: UNLOCK_MODE === 'strict' ? true : UNLOCK_MODE === 'open' ? false :
 - `src/utils/pouch-store.js` 宗师库存与发放（每日 / 首次 S / 每 10 关，调试构建不限次）
 - `src/utils/level-solutions.js` 宗师解法（离线生成，`U/D/L/R` 走法串，键是原始关号）
 - `src/utils/honors.js` 荣誉称号判定
+- `src/utils/sfx.js` 音效播放器（实例池、开关持久化、限流；音频文件在 `src/static/sfx/`）
 - `tools/data/level-names.json` 关卡命名表（键是原始关号，两套 profile 共用，见下文「关卡命名」）
 - `src/pages/{index,levels,game,honors}` 首页 / 选关 / 对局 / 称号
 - `src/App.vue` 全局主题与四种棋盘贴图（`.tile-wall` / `.tile-floor` / `.tile-crate` / `.tile-goal`）
@@ -304,6 +340,7 @@ node tools/gen-solutions.js --workers=4      # 内存紧张时限制并行数
 node tools/uni-profile.js test build  # 带 profile 调 uni（npm script 内部就是它）
 node tools/uni-profile.js prod build --open   # 生产数据 + 全部开放（同 build:mp-weixin:open）
 node tools/gen-brick.cjs              # 重新生成砖墙贴图（brick-tile.png / brick-tile.txt）
+node tools/gen-sfx.cjs                # 重新生成全部音效（src/static/sfx/*.wav，改音色只改合成函数）
 node tools/set-appid.cjs              # 把本机 AppID 写进产物配置（见上文）
 
 # 备用：自研随机关卡生成器（当前关卡不来自它，留作以后做原创关卡时用）

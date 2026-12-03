@@ -7,6 +7,11 @@
                 <text class="hud-level mono">#{{ levelPad }}</text>
                 <text class="hud-name">{{ levelName }}</text>
                 <text class="hud-chapter">{{ chapterName }}</text>
+                <!-- 音效开关：放在章节名右边，不占操作区的高度。
+                     ♪ = 开启（金色），静音时变灰并划一道斜杠 -->
+                <view :class="['hud-sfx', sfxOn ? '' : 'off']" @tap.stop="toggleSfx">
+                    <text class="hud-sfx-icon">♪</text>
+                </view>
             </view>
             <view class="hud-grid">
                 <view class="hud-item">
@@ -231,6 +236,13 @@ import {
     isUnlimited as pouchIsUnlimited,
     rewardOnClear,
 } from '@/utils/pouch-store';
+// 音效：文件由 tools/gen-sfx.cjs 生成到 static/sfx，这里只管触发时机
+import {
+    play as playSfx,
+    isEnabled as sfxIsEnabled,
+    setEnabled as setSfxEnabled,
+    dispose as disposeSfx,
+} from '@/utils/sfx';
 
 /**
  * 解法串（U 上 / D 下 / L 左 / R 右）到方向向量的映射。
@@ -340,6 +352,9 @@ export default {
             pouchReward: null,
             // 推演进度：已应用到第几步（runReplayToEnd 会把它直接推到末尾）
             solveCursor: 0,
+            // 音效开关的界面状态，真实值存在 utils/sfx 的本地缓存里；
+            // 这里只是为了模板能换图标，进入页面时同步一次
+            sfxOn: true,
         };
     },
 
@@ -369,6 +384,8 @@ export default {
         // 宗师改成「每日签到」后不再自动补领，这里只读当前存量。
         // 之所以仍然挂在 onShow：签到是在首页完成的，从首页签到后跳进来要能立刻看到新的次数
         this.refreshPouch();
+        // 音效开关是设备级偏好，可能在别的页面被改过，每次进前台同步一次图标状态
+        this.sfxOn = sfxIsEnabled();
     },
 
     onResize() {
@@ -398,6 +415,8 @@ export default {
             clearTimeout(this.tapMarkTimer);
             this.tapMarkTimer = null;
         }
+        // 音频上下文是原生实例，不主动释放会随着进出对局页越积越多
+        disposeSfx();
     },
 
     methods: {
@@ -608,9 +627,10 @@ export default {
             this.showTapMark(row, col);
 
             const path = this.game.findPath(row, col);
-            // null = 墙 / 箱子 / 被围死走不到。震动一下即可，尤其是点到箱子：
+            // null = 墙 / 箱子 / 被围死走不到。震动 + 闷响即可，尤其是点到箱子：
             // 点击移动绝不推箱，一次误点就可能把箱子送进死角，推箱始终留给玩家手动决定
             if (!path) {
+                playSfx('block');
                 this.buzz();
                 // 走不过去就别让高亮一直闪，否则玩家会以为还在赶路
                 this.fadeTapMark();
@@ -727,6 +747,9 @@ export default {
                     return;
                 }
                 this.walkMoved += 1;
+                // 自动寻路也走一步响一下：踩着节拍能听出「小人还在走」，
+                // 长路径（4 秒以上）中途想改主意时不用一直盯着屏幕
+                playSfx('step');
                 this.renderPlayer();
                 this.walkTimer = setTimeout(stepOnce, interval);
             };
@@ -817,13 +840,37 @@ export default {
                 if (result.reason === 'TWO_BOXES') {
                     this.hint('两个箱子挨在一起，推不动，先分开它们');
                 }
+                // 撞墙 / 推不动给一记闷响，比只有震动更容易察觉；
+                // 音效内部有 220ms 间隔限制，贴着墙连按不会变成机关枪
+                playSfx('block');
                 this.buzz();
                 return;
             }
+            this.playMoveSound(result, dr, dc);
             this.render();
             if (this.game.isWin()) {
                 this.handleWin();
             }
+        },
+
+        /**
+         * 走一步之后的声音。三种情况刻意用三种音色区分：
+         *   空地走 → step（最轻）、推箱子 → push（低沉摩擦）、
+         *   把箱子推上目标点 → place（清脆铃音，不用看屏幕也知道踩中了）。
+         * @param {{pushed:boolean}} result 引擎 move() 的返回值
+         * @param {number} dr 行方向
+         * @param {number} dc 列方向
+         */
+        playMoveSound(result, dr, dc) {
+            if (!result.pushed) {
+                playSfx('step');
+                return;
+            }
+            // 箱子被推到的位置 = 玩家移动后的位置再往前一格，用它判断是否落到目标点上
+            const state = this.game.getState();
+            const boxRow = state.player.row + dr;
+            const boxCol = state.player.col + dc;
+            playSfx(this.game.isGoal(boxRow, boxCol) ? 'place' : 'push');
         },
 
         handleUndo() {
@@ -845,12 +892,14 @@ export default {
             if (this.walkBatch > 0) {
                 this.game.undoSteps(this.walkBatch);
                 this.walkBatch = 0;
+                playSfx('undo');
                 this.render();
                 return;
             }
             if (!this.game.undo()) {
                 return;
             }
+            playSfx('undo');
             this.render();
         },
 
@@ -871,6 +920,8 @@ export default {
             // 重新开局，上一轮「宗师代劳」的记录作废
             this.assistedRun = false;
             this.game.restart();
+            // 重玩等于整局退回起点，用撤销的降调音告诉玩家「刚才那些步数没了」
+            playSfx('undo');
             this.render();
         },
 
@@ -941,6 +992,8 @@ export default {
             this.render();
             // 扣完立刻刷新角标，让玩家看到次数确实少了
             this.refreshPouch();
+            // 上行琶音，和「宗师出手」这个动作绑在一起，和结算音区分开
+            playSfx('pouch');
             this.playSolution();
         },
 
@@ -997,7 +1050,12 @@ export default {
             if (silent) {
                 return true;
             }
+            // 推演期间只给推箱 / 到位两种声音：整关几十步空走，
+            // 每步都响会密成一片噪音，反而盖掉了「推箱子」这个关键动作
             if (result.pushed) {
+                const state = this.game.getState();
+                const landed = this.game.isGoal(state.player.row + dir[0], state.player.col + dir[1]);
+                playSfx(landed ? 'place' : 'push');
                 this.render();
             } else {
                 this.renderPlayer();
@@ -1128,6 +1186,8 @@ export default {
             this.shownHonors = newHonors.slice(0, 3);
             this.honorMore = Math.max(0, newHonors.length - 3);
             this.showWin = true;
+            // 弹窗和音效同时出现：音效在震动之前触发，先出声、再震手，层次更像「完成了」
+            playSfx('win');
             this.buzz();
         },
 
@@ -1252,6 +1312,25 @@ export default {
             });
         },
 
+        /**
+         * 切换音效开关。
+         * 状态以 utils/sfx 的缓存为准，这里只把返回结果同步给图标，
+         * 不自己维护一份，避免两处状态打架。
+         */
+        toggleSfx() {
+            this.sfxOn = setSfxEnabled(!this.sfxOn);
+            // 静音时也弹一句：图标变化很小，不看提示的话玩家会以为按钮没反应
+            uni.showToast({
+                title: this.sfxOn ? '音效已开启' : '音效已关闭',
+                icon: 'none',
+                duration: 1000,
+            });
+            // 刚打开时给一声确认音，让玩家立刻听到效果（关闭时不需要，会静默）
+            if (this.sfxOn) {
+                playSfx('step');
+            }
+        },
+
         buzz() {
             try {
                 uni.vibrateShort({ type: 'light' });
@@ -1330,6 +1409,51 @@ export default {
     letter-spacing: 1rpx;
     color: #6f9f78;
     flex-shrink: 0;
+}
+
+/* 音效开关。
+   hud-head 是 baseline 对齐，圆形按钮必须自己改成 center，否则会跟着文字基线往下沉半格。
+   margin-left 不给 auto：章节名已经把它推到最右，这里只留一点间距。 */
+.hud-sfx {
+    align-self: center;
+    margin-left: 14rpx;
+    width: 44rpx;
+    height: 44rpx;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2rpx solid #4a5560;
+    border-radius: 50%;
+    background-color: #2e3237;
+    position: relative;
+}
+
+.hud-sfx-icon {
+    font-size: 26rpx;
+    line-height: 1;
+    color: #e0b062;
+}
+
+/* 关闭态：压暗 + 一道 45° 斜杠划掉音符。
+   用伪元素而不是再塞一个图标：不额外引入图片资源，两端表现一致 */
+.hud-sfx.off {
+    border-color: #3a3f45;
+}
+
+.hud-sfx.off .hud-sfx-icon {
+    color: #6b7078;
+}
+
+.hud-sfx.off::after {
+    content: '';
+    position: absolute;
+    left: 7rpx;
+    right: 7rpx;
+    top: 50%;
+    height: 2rpx;
+    background-color: #6b7078;
+    transform: rotate(-45deg);
 }
 
 .hud-name {
