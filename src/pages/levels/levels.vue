@@ -25,7 +25,8 @@
             </view>
 
             <view class="grid" v-if="sec.open">
-                <!-- 关卡卡片：locked 只换配色不改文案（仍显示关名，让玩家知道后面有什么） -->
+                <!-- 关卡卡片：locked 只换配色与角标，关名、箱数、最优步数照常显示，
+                     让玩家知道后面有什么、要打多少步 -->
                 <view
                     v-for="item in sec.levels"
                     :key="item.id"
@@ -38,6 +39,9 @@
                         <text v-if="item.perfect" class="tile-star">最优</text>
                         <!-- 只用宗师过过、还没亲手通关：单独标出来，玩家一眼知道哪些该补 -->
                         <text v-else-if="item.assisted" class="tile-pouch">宗</text>
+                        <!-- 未解锁：状态角标。meta 行现在要显示「箱数 · 最优步数」，
+                             锁定的信息就挪到这个位置，不再靠 meta 文案表达 -->
+                        <text v-else-if="item.locked" class="tile-lock">未解锁</text>
                     </view>
                     <view class="tile-name">{{ item.name }}</view>
                     <view class="tile-meta mono">{{ item.metaText }}</view>
@@ -110,7 +114,7 @@ export default {
                     if (record) {
                         cleared += 1;
                     }
-                    let metaText = '未解锁';
+                    let metaText = '';
                     if (record) {
                         // bestSteps 只记手动成绩：为 0 说明这关只被宗师代劳过，
                         // 显示「代劳」而不是「最佳 0 步」
@@ -121,7 +125,10 @@ export default {
                         } else {
                             metaText = '宗师代劳';
                         }
-                    } else if (!locked) {
+                    } else {
+                        // 未通关的关卡（含未解锁）一律显示箱数与最优步数，让玩家提前看到目标。
+                        // 以前未解锁这里写「未解锁」，把整行文案占掉了；现在锁定状态交给
+                        // 卡片的暗色配色 + 右上角「未解锁」角标表达，信息不再二选一。
                         // parKind 决定用词：exact 是证明过的最优，ref 只是参考值，none 则没有可比步数
                         metaText = level.boxes + ' 箱';
                         if (level.parKind === 'exact') {
@@ -348,6 +355,17 @@ export default {
     color: #c9a469;
     background-color: rgba(224, 176, 98, 0.12);
     border: 2rpx solid #6a5530;
+    border-radius: 4rpx;
+    padding: 0 6rpx;
+}
+
+/* 未解锁角标：与「最优」「宗」同尺寸，用最弱的配色，只表达状态不抢注意力 */
+.tile-lock {
+    font-size: 19rpx;
+    letter-spacing: 0;
+    color: #6b7278;
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 2rpx solid #3a3f45;
     border-radius: 4rpx;
     padding: 0 6rpx;
 }
