@@ -82,8 +82,6 @@
                 </view>
             </view>
         </view>
-
-        <view class="footer mono">纯本地游戏 · 进度只保存在这台手机上</view>
     </view>
 </template>
 
@@ -468,13 +466,5 @@ export default {
     font-size: 24rpx;
     line-height: 1.6;
     color: #828a92;
-}
-
-.footer {
-    margin-top: 34rpx;
-    text-align: center;
-    font-size: 20rpx;
-    color: #5f666e;
-    letter-spacing: 1rpx;
 }
 </style>
