@@ -43,6 +43,10 @@ function createEmpty() {
         // 已经结算过多少轮「每 10 关」奖励。存次数而不是通关数：
         // 通关数从 progress 实时算，这里只记「发到第几档了」，避免重复发放
         milestonePaid: 0,
+        // 累计签到天数，只增不减（同一天重复点不会再加，checkIn 里已挡住）。
+        // 称号「签到不辍」要用它，而 progress 里没有这个维度，所以只能存在宗师档里。
+        // 老存档没有这个字段时 normalize 兜底为 0，不需要迁移。
+        totalCheckIns: 0,
     };
 }
 
@@ -64,6 +68,7 @@ function normalize(raw) {
     state.daily = num(raw.daily);
     state.dailyDate = typeof raw.dailyDate === 'string' ? raw.dailyDate : '';
     state.milestonePaid = num(raw.milestonePaid);
+    state.totalCheckIns = num(raw.totalCheckIns);
     if (raw.sAwarded && typeof raw.sAwarded === 'object') {
         Object.keys(raw.sAwarded).forEach((k) => {
             if (raw.sAwarded[k]) {
@@ -152,6 +157,16 @@ function checkedToday() {
 }
 
 /**
+ * 累计签到天数，只给称号判定用（「签到不辍」）。
+ * 单独开一个函数而不是让 honors 直接读存档：归档字段怎么变都收在这里，
+ * 称号那边只依赖一个数字，不用知道 pouch 档的内部结构。
+ * @returns {number}
+ */
+function checkInTotal() {
+    return load().totalCheckIns;
+}
+
+/**
  * 每日签到：显式领取当天的那 1 次宗师。
  *
  * 与旧的 claimDaily 的区别：**不再自动发放**。旧实现会在进对局页 / 切回前台时静默补上，
@@ -175,6 +190,9 @@ function checkIn() {
     // 跨天（或首次）：旧的当日额度直接覆盖——没领 / 没用的都作废，换成今天的这一份
     state.daily = DAILY_GRANT;
     state.dailyDate = today;
+    // 签到天数只在「真正发出去」这一支里加，已签到的分支提前 return 了，不会重复计数。
+    // 这个数只用于称号统计，不影响库存
+    state.totalCheckIns += 1;
     save(state);
     return { ok: true, reason: '', granted: DAILY_GRANT, total: state.permanent + state.daily };
 }
@@ -262,6 +280,7 @@ export {
     available,
     status,
     checkedToday,
+    checkInTotal,
     checkIn,
     consume,
     rewardOnClear,

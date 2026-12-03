@@ -222,6 +222,7 @@ import { shareMessage, shareTimeline } from '@/utils/share';
 import { getSolution } from '@/utils/level-solutions';
 import {
     available as pouchAvailable,
+    checkInTotal as pouchCheckInTotal,
     consume as consumePouch,
     isUnlimited as pouchIsUnlimited,
     rewardOnClear,
@@ -1064,7 +1065,9 @@ export default {
             }
 
             // before：结算前已解锁的称号 key 集合；recordClear 之后再算一次，差集就是「本次新增」
-            const before = evaluate(loadProgress(), LEVEL_COUNT)
+            // 两次都必须带 checkIns，否则「签到不辍」在结算里恒为未解锁，
+            // 条件依赖它的隐藏称号「墙的尽头」就永远弹不出「新称号」
+            const before = evaluate(loadProgress(), LEVEL_COUNT, { checkIns: pouchCheckInTotal() })
                 .filter((item) => item.unlocked)
                 .map((item) => item.key);
             const saved = recordClear(
@@ -1073,7 +1076,7 @@ export default {
                 { steps, par, undoCount: this.undoCount, assisted },
                 LEVEL_COUNT
             );
-            const after = evaluate(saved.progress, LEVEL_COUNT);
+            const after = evaluate(saved.progress, LEVEL_COUNT, { checkIns: pouchCheckInTotal() });
             const newHonors = after.filter(
                 (item) => item.unlocked && before.indexOf(item.key) === -1
             );

@@ -110,6 +110,7 @@ import { shareMessage, shareTimeline } from '@/utils/share';
 import {
     status as pouchStatus,
     checkIn as pouchCheckIn,
+    checkInTotal as pouchCheckInTotal,
     isUnlimited as pouchIsUnlimited,
 } from '@/utils/pouch-store';
 
@@ -162,7 +163,9 @@ export default {
         refresh() {
             const progress = loadProgress();
             const summary = summarize(progress, LEVEL_COUNT);
-            const list = evaluate(progress, LEVEL_COUNT);
+            // 签到天数不在 progress 里，得单独喂给判定，否则「签到不辍」在首页永远不算解锁，
+            // 显示的称号总数会和称号墙差一枚
+            const list = evaluate(progress, LEVEL_COUNT, { checkIns: pouchCheckInTotal() });
             let unlockedHonors = 0;
             list.forEach((item) => {
                 if (item.unlocked) {
