@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  浏览器测试壳必须有这一行：没有 viewport 声明时，移动端仿真会用 980px 的默认布局宽度，
+  window.innerWidth 就变成 981，小游戏按它算出来的棋盘/字号全部偏小，
+  截图看起来「画面只占了左上角一块」。真机上 windowWidth 就是屏幕逻辑宽度，不存在这个问题。
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>一步一箱 · 小游戏测试壳</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #0d0f11; }
+  #stage { position: relative; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game"></canvas></div>
+<script>
+/**
+ * 浏览器侧的 wx 桩：把小游戏用到的 API 尽量照实模拟，
+ * 这样同一份 bundle.js 既能进微信小游戏，也能在 Chrome 里截图验证。
+ * 只实现 main.js / shim.js 真正调用到的那些方法。
+ */
+(function () {
+  var canvas = document.getElementById('game');
+  var W = window.innerWidth || 375, H = window.innerHeight || 667;
+  // ?safeTop=44：模拟刘海屏顶部的安全区，用来验证「内容不会被状态栏压住」
+  // 以及「加了安全区之后点击热区还在原位」这两件事
+  var qs0 = new URLSearchParams(location.search);
+  var SAFE_TOP = parseInt(qs0.get('safeTop'), 10) || 0;
+
+  // ---- 本地存储：用 localStorage，包一层 JSON ----
+  function read(key) {
+    var raw = localStorage.getItem('mini:' + key);
+    if (raw === null) return '';
+    try { return JSON.parse(raw); } catch (e) { return raw; }
+  }
+  function write(key, value) {
+    localStorage.setItem('mini:' + key, JSON.stringify(value));
+  }
+
+  var touchStart = [];
+  var touchMove = [];
+  var touchEnd = [];
+
+  window.wx = {
+    createCanvas: function () { return canvas; },
+    getWindowInfo: function () {
+      return {
+        windowWidth: W, windowHeight: H, pixelRatio: 2, screenWidth: W, screenHeight: H,
+        // 真机上 safeArea 是扣掉刘海/状态栏后的可用区域；壳里默认 0，可用 ?safeTop= 模拟
+        safeArea: { top: SAFE_TOP, left: 0, right: W, bottom: H, width: W, height: H - SAFE_TOP },
+        statusBarHeight: SAFE_TOP,
+      };
+    },
+    getStorageSync: read,
+    setStorageSync: write,
+    removeStorageSync: function (k) { localStorage.removeItem('mini:' + k); },
+    createImage: function () {
+      // 壳里页面的相对路径是 web/，而贴图在 minigame/images/，
+      // 所以要把 'images/xxx' 前缀补成 '../images/xxx'；小游戏里不需要这层转换
+      var im = new Image();
+      var real = '';
+      Object.defineProperty(im, 'src', {
+        get: function () { return real; },
+        set: function (v) {
+          real = String(v).indexOf('images/') === 0 ? '../' + v : String(v);
+          im.setAttribute('src', real);
+        },
+        configurable: true,
+      });
+      return im;
+    },
+    createInnerAudioContext: function () {
+      return { src: '', volume: 1, play: function () {}, stop: function () {}, destroy: function () {} };
+    },
+    vibrateShort: function () {},
+    showToast: function () {},
+    onTouchStart: function (fn) { touchStart.push(fn); },
+    onTouchMove: function (fn) { touchMove.push(fn); },
+    onTouchEnd: function (fn) { touchEnd.push(fn); },
+  };
+
+  // ---- 鼠标 → wx 的 touch 事件 ----
+  function point(ev) {
+    var rect = canvas.getBoundingClientRect();
+    return { clientX: ev.clientX - rect.left, clientY: ev.clientY - rect.top };
+  }
+  function fire(list, p) {
+    list.forEach(function (fn) { fn({ touches: [p], changedTouches: [p] }); });
+  }
+  var down = false;
+  canvas.addEventListener('mousedown', function (ev) { down = true; fire(touchStart, point(ev)); });
+  canvas.addEventListener('mousemove', function (ev) { if (down) fire(touchMove, point(ev)); });
+  canvas.addEventListener('mouseup', function (ev) { down = false; fire(touchEnd, point(ev)); });
+  canvas.addEventListener('mouseleave', function () {
+    if (down) { down = false; fire(touchEnd, { clientX: 0, clientY: 0 }); }
+  });
+
+  // ---- 给截图脚本用 ----
+  window.__tap = function (x, y) {
+    var p = { clientX: x, clientY: y };
+    fire(touchStart, p);
+    fire(touchEnd, p);
+  };
+  window.__drag = function (fromY, toY) {
+    fire(touchStart, { clientX: 180, clientY: fromY });
+    for (var y = fromY; y <= toY; y += 10) {
+      fire(touchMove, { clientX: 180, clientY: y });
+    }
+    fire(touchEnd, { clientX: 180, clientY: toY });
+  };
+})();
+</script>
+<!-- bundle 是按 CommonJS 打的（小游戏用 require），浏览器里给它补两个全局变量 -->
+<script>var module = { exports: {} }; var exports = module.exports;</script>
+<script src="../bundle.js"></script>
+<script>
+/**
+ * 场景直达：?scene=levels&level=5&unlocked=10&cleared=3
+ * 只给截图与回归用，不参与游戏逻辑。
+ */
+(function () {
+  var q = new URLSearchParams(location.search);
+  function num(k, d) {
+    var v = parseInt(q.get(k), 10);
+    return isNaN(v) ? d : v;
+  }
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  var unlocked = num('unlocked', 0);
+  if (unlocked > 0) {
+    var prog = { unlocked: unlocked, levels: {} };
+    var cleared = num('cleared', 0);
+    // assist=N：把第 N 关伪造成「宗师代劳通关」（没有手动最佳、assisted=true），
+    // 专门用来看「宗」角标的样式
+    var assist = num('assist', 0);
+    for (var i = 1; i <= cleared; i++) {
+      prog.levels[String(i)] = {
+        bestSteps: i === assist ? 0 : 16 + i,
+        // 代劳关卡必须带 assistedSteps，否则存档归一化会把整条记录丢掉
+        assistedSteps: i === assist ? 16 + i : 0,
+        par: 16 + i, clears: 1,
+        perfect: i !== assist, noUndo: true, assisted: i === assist, clearedAt: 0
+      };
+    }
+    wx.setStorageSync('sokoban:progress:v4:prod', prog);
+    wx.setStorageSync('sokoban:pouch:v1:prod', {
+      daily: 1, dailyDate: todayKey(), permanent: 2, totalCheckIns: 3,
+      sAwarded: {}, milestonePaid: 0
+    });
+  }
+
+  var scene = q.get('scene') || 'home';
+
+  setTimeout(function () {
+    var app = window.__app;
+    if (!app) return;
+    var origRender = app.render.bind(app);
+    app.render = function () {
+      try { return origRender(); } catch (e) { document.title = "RENDER ERR: " + e.message; throw e; }
+    };
+    app.refreshProgress();
+    app.refreshPouch();
+
+    if (scene === 'levels') {
+      app.goto('levels', { chapter: num('chapter', 1) });
+    } else if (scene === 'play') {
+      app.goto('play', { levelId: num('level', 1) });
+    } else if (scene === 'honors') {
+      app.goto('honors');
+    } else if (scene === 'pouch') {
+      // 宗师代劳的确认弹窗
+      app.goto('play', { levelId: num('level', 1) });
+      app.current().askPouch();
+    } else if (scene === 'assist') {
+      // 宗师推演完的「宗」评级结算
+      app.goto('play', { levelId: num('level', 1) });
+      var ap = app.current();
+      var asol = window.__miniDebug && window.__miniDebug.getSolution(ap.level.sourceId);
+      if (asol) { ap.runPouch(asol); }
+    } else if (scene === 'win') {
+      app.goto('play', { levelId: num('level', 1) });
+      var p = app.current();
+      var sol = window.__miniDebug && window.__miniDebug.getSolution(p.level.sourceId);
+      if (sol) {
+        var dirs = { U: [-1, 0], D: [1, 0], L: [0, -1], R: [0, 1] };
+        for (var k = 0; k < sol.length; k++) {
+          var d = dirs[sol[k]];
+          p.game.move(d[0], d[1]);
+        }
+        p.handleWin(false);
+      }
+    }
+
+
+    // 调试用：先把页面滚到指定位置，再按设计稿坐标点一下。
+    // 专门验证「滚动之后热区有没有跟着内容移动」——这种坐标偏移截图看不出来，
+    // 只能点一下、看有没有出现预期的反应（比如弹出 toast）。
+    // 注意必须先完整渲染一帧：场景要等 drawPage 返回才知道内容总高，
+    // 而 scrollY 在绘制末尾会被 clamp 到内容高度以内，先设会被重置成 0。
+    app.render();
+    var scroll = num('scroll', -1);
+    if (scroll >= 0) {
+      var cur = app.current();
+      if (cur) { cur.scrollY = scroll; }
+    }
+    var tapAt = q.get('tap');
+    if (tapAt) {
+      var xy = tapAt.split(',').map(Number);
+      // 设计稿坐标 → CSS 像素：两者是等比缩放，统一乘 W/750
+      // 延后再点：热区是每帧渲染时登记的，太早点下去这一帧还没登记上
+      setTimeout(function () {
+        var k2 = (window.innerWidth || 375) / 750;
+        // 强制重绘一帧再点：热区是渲染时登记的，无头浏览器里 rAF 可能已经停了，
+        // 直接点会用到旧一帧的坐标
+        app.render();
+        window.__tap(xy[0] * k2, xy[1] * k2);
+        var cur2 = app.current();
+        document.title = 'DBG vp=' + window.innerWidth + 'x' + window.innerHeight + ' dpr=' + window.devicePixelRatio + ' scene=' + app.stack.join('>') + ' steps=' +
+          (cur2 && cur2.game ? cur2.game.getState().steps : '-') + ' hits=' + app.hits.length +
+          ' toast=' + app.toastText + ' rects=' +
+          app.hits.map(function (h) { return [h.x, h.y, h.w, h.h].join('/'); }).join(' ');
+      }, 500);
+    }
+  }, 120);
+})();
+</script>
+</body>
+</html>

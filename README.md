@@ -212,6 +212,7 @@ const OPEN_LEVELS = 150;   // 写 170 就开放 170 关，写 0 或非法值 = �
 
 ```
 src/                    # 小程序源码（真正的代码都在这里）
+minigame/               # 小游戏（canvas）源码与产物，玩法逻辑同样来自 src/utils
 dist/dev/mp-weixin/     # 开发版编译产物（npm run dev:mp-weixin 生成）
 dist/build/mp-weixin/   # 发布版编译产物（npm run build:mp-weixin 生成）
 tools/                  # 开发期脚本，不参与打包
@@ -496,3 +497,54 @@ node tools/import-classic.js --profile=test
 - 角色是**全身 Q 版**（头身比约 1:1.6，脚贴格子下沿）。换图只需重跑一次脚本，不用碰样式：
   `node tools/prepare-player-sprite.cjs <原图.png> [--size=160] [--fade=0] [--white=232]`。
   `--fade` 是底部 alpha 渐隐比例，全身像用 `0`，半身像用 `0.12` 把硬切边淡出去。
+
+## 微信小游戏（canvas 版，`minigame/`）
+
+**小游戏端**：没有 WXML / WXSS / uni 运行时，四屏全部用 canvas 2D 手绘，
+状态栏以下自己画一条导航栏。玩法、存档、称号、宗师、音效全部复用 `src/utils`，一行都没重写。
+
+### 构建与预览
+
+```bash
+node minigame/build.cjs            # 开发包：生产 150 关 + 严格解锁
+node minigame/build.cjs --open     # 生产 150 关 + 全部开放（验收关卡，页头会顶出 TEST MODE 角标）
+node minigame/build.cjs --test     # 全量 665 关 + 全部开放（等于小程序的 build:mp-weixin:test）
+node minigame/build.cjs --minify   # 发布包
+```
+
+`package.json` 里有对应的 `build:game` / `build:game:open` / `build:game:test` / `build:game:min`，
+和 `build:mp-weixin*` 那组保持同一套命名习惯。
+
+三个组合产物路径相同（都是 `minigame/bundle.js`），**后构建的覆盖前一次**，
+构建日志第一行会打印 `profile=... unlock=...`，上传前对一眼。
+
+**任何启动方式的第一步都是先构建。** `game.js` 只有一行 `require('./bundle.js')`，而 `bundle.js` / `audio/` / `images/`
+都不入库；改了 `minigame/src/` 或 `src/utils/` 之后要重新跑一次构建，小游戏端没有热更新。
+
+#### 方式一：微信开发者工具（真机预览、上传走这条）
+
+1. `npm run build:game`
+2. 开发者工具 → 导入项目 → 目录选 **`minigame/` 本身**（`game.json` 和 `compileType: game` 都在这一层，别选 `minigame/src`）
+3. AppID 填你的小游戏 AppID —— `project.config.json` 里 `appid` 目前是空串，不填工具会拦下来
+4. 点「编译」
+
+#### 方式二：浏览器直接看（不装工具，改完刷新即可）
+
+```bash
+cd minigame && python -m http.server 8123
+# 浏览器打开 http://127.0.0.1:8123/web/index.html
+```
+
+`web/index.html` 是一层 `wx` 桩：`createCanvas` / `getWindowInfo` / 存储 / touch 事件都按小游戏的行为模拟，
+同一份 `bundle.js` 直接在 Chrome 里跑。`?scene=play&level=3&unlocked=10` 可以直达某一屏。
+
+必须走 http，不能双击用 `file://` 打开 —— `bundle.js`、`audio/`、`images/` 的相对路径会被浏览器拦下。
+
+三个产物都是构建生成、且已被 `.gitignore` 忽略，来源是：
+
+- `bundle.js`：esbuild 把 `src/main.js` 打成 CommonJS 单文件，`@level-data` alias 按 profile 指向 prod / test；
+- `audio/`：从 `src/static/sfx` 原样拷（不手工改，保证两端音色一致）；
+- `images/`：`player.png` 和 `tile-wall.png` 都从 `src/static` 拷，加载完成前 `draw.js` 会退回矢量/手绘画法。
+  `tile-wall.png` 是从 `App.vue` 里 `.tile-wall` 的 base64 原样解出来的 64×64 位图 ——
+  砖墙必须和棋盘共用同一张图：手绘复刻的错缝位置和缝宽总差一点，两端一对比就能看出来。
+

@@ -3,6 +3,13 @@ node_modules/
 dist/
 unpackage/
 
+# 小游戏构建产物（node minigame/build.cjs 生成）
+# bundle.js 是 esbuild 打的单文件，audio/ 与 images/ 是从 src/static 拷过来的，
+# 三者都由构建脚本产出，不进仓库；导入微信开发者工具前先跑一次构建
+minigame/bundle.js
+minigame/audio/
+minigame/images/
+
 # 编辑器 / 工具
 .hbuilderx/
 .idea/

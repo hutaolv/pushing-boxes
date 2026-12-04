@@ -13,7 +13,11 @@
         "dev:h5": "node tools/uni-profile.js prod dev h5",
         "dev:h5:test": "node tools/uni-profile.js test dev h5",
         "build:h5": "node tools/uni-profile.js prod build h5",
-        "build:h5:test": "node tools/uni-profile.js test build h5"
+        "build:h5:test": "node tools/uni-profile.js test build h5",
+        "build:game": "node minigame/build.cjs",
+        "build:game:open": "node minigame/build.cjs --open",
+        "build:game:test": "node minigame/build.cjs --test",
+        "build:game:min": "node minigame/build.cjs --minify"
     },
     "dependencies": {
         "@dcloudio/uni-app": "3.0.0-5030420261029002",
