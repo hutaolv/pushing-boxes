@@ -368,6 +368,15 @@ function setWallImage(img) {
     wallImage = img;
 }
 
+/**
+ * 墙贴图是否已就绪。
+ * 静态棋盘层会因为这张图晚到而需要重烘一次（见 play.js 的 ensureBoardLayer），
+ * 所以缓存键里要带上这个状态，不能只看关卡和格子大小。
+ */
+function wallImageReady() {
+    return Boolean(wallImage);
+}
+
 function brickTile(ctx, x, y, s) {
     if (wallImage) {
         ctx.drawImage(wallImage, x, y, s, s);
@@ -639,6 +648,7 @@ export {
     player,
     setPlayerImage,
     setWallImage,
+    wallImageReady,
     lockIcon,
     progressBar,
 };

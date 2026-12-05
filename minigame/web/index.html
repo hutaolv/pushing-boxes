@@ -46,7 +46,18 @@
   var touchEnd = [];
 
   window.wx = {
-    createCanvas: function () { return canvas; },
+    // 真机上第一次 createCanvas() 是上屏画布，之后都是离屏画布（不会上屏）。
+    // 桩必须照这个语义来：对局页会把静态棋盘烘到离屏再 blit，若这里永远返回上屏
+    // canvas，烘焙就会直接画花屏幕（play.js 里也做了引用比对兜底，但那样测不到烘焙路径）
+    createCanvas: function () {
+      if (!window.__canvasCount) window.__canvasCount = 0;
+      window.__canvasCount += 1;
+      if (window.__canvasCount === 1) return canvas;
+      var c = document.createElement('canvas');
+      // 离屏画布不参与布局，宽高由调用方按物理像素设置
+      c.style.display = 'none';
+      return c;
+    },
     getWindowInfo: function () {
       return {
         windowWidth: W, windowHeight: H, pixelRatio: 2, screenWidth: W, screenHeight: H,

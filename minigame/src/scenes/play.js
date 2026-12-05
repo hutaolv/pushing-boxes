@@ -29,6 +29,7 @@ import {
     measure,
     wrapLines,
     wrapText,
+    wallImageReady,
 } from '../draw.js';
 import { createGame } from '../../../src/utils/game-engine.js';
 import { getSolution } from '../../../src/utils/level-solutions.js';
@@ -152,6 +153,9 @@ function createPlayScene(app) {
             this.dragAcc = { x: 0, y: 0 };
             this.dragDone = false;
             this.anim = null;
+            // 静态层 / 精灵缓存按「关卡 + 格子大小」建，换关一律作废
+            this.boardLayer = null;
+            this.spriteCache = {};
         },
 
         leave() {
@@ -495,12 +499,20 @@ function createPlayScene(app) {
             this.anim.boxes = next;
         },
 
-        /** 取补间后的浮点坐标；anim 为空时返回 null，调用方退回静态坐标 */
+        /**
+         * 取补间后的浮点坐标；anim 为空时返回 null，调用方退回静态坐标。
+         * 顺手记一下「这一帧还没走到终点」——补间最后一段如果刚好落在两帧之间，
+         * 没有这个标记就不会再补一帧，箱子会停在两格中间，直到 250ms 兜底帧才落位。
+         */
         animPos(anim, now) {
             if (!anim) {
                 return null;
             }
-            const t = Math.min(1, (now - anim.start) / ANIM_MS);
+            const raw = (now - anim.start) / ANIM_MS;
+            const t = Math.min(1, raw);
+            if (t < 1) {
+                this.animPending = true;
+            }
             return {
                 row: anim.fromRow + (anim.toRow - anim.fromRow) * t,
                 col: anim.fromCol + (anim.toCol - anim.fromCol) * t,
@@ -511,6 +523,8 @@ function createPlayScene(app) {
             const { cell, x: ox, y: oy } = geo;
             const game = this.game;
             const now = Date.now();
+            // 本帧画完再看有没有「没走到终点」的补间（animPos 会把它置回 true）
+            this.animPending = false;
 
             // 木框：.board-wrap —— padding 10 CSS px + 2rpx 边框 + 圆角 14rpx + 外投影
             const wrapOut = px(10) + 2;
@@ -539,40 +553,54 @@ function createPlayScene(app) {
                 2
             );
 
-            // 目标点呼吸：对应 .goal 的 goal-breathe（2.4s 一个来回，1 → 0.6 → 1）
+            // 地板 + 墙：整层烘进一张离屏图，每帧只 blit 一次。
+            // 以前是逐格重画：一格一个线性渐变 + 一次 clip + 四个噪点圆，169 格就是
+            // 169 次 clip；真机上单帧十几到三十几毫秒，推一步就顿一下。
+            const layer = this.ensureBoardLayer(geo);
+            if (layer && layer.canvas) {
+                ctx.drawImage(layer.canvas, layer.x, layer.y, layer.w, layer.h);
+            } else {
+                // 离屏不可用（浏览器测试壳早先只给上屏 canvas）：退回逐格画，画面一样只是慢
+                this.drawTiles(ctx, geo);
+            }
+
+            // 目标点呼吸：对应 .goal 的 goal-breathe（2.4s 一个来回，1 → 0.6 → 1）。
+            // 每个目标一张预烘好的小图，只改 globalAlpha，圆环和微光不再每帧重画
             const breathe = 0.8 + 0.2 * Math.cos((now / 2400) * Math.PI * 2);
+            const goal = this.goalSprite(cell);
             for (let r = 0; r < game.height; r += 1) {
                 for (let c = 0; c < game.width; c += 1) {
-                    if (game.isVoid(r, c)) {
+                    if (!game.isGoal(r, c)) {
                         continue;
                     }
-                    const x = ox + c * cell;
-                    const y = oy + r * cell;
-                    if (game.isWall(r, c)) {
-                        brickTile(ctx, x, y, cell);
+                    const gx = ox + c * cell;
+                    const gy = oy + r * cell;
+                    if (goal) {
+                        ctx.globalAlpha = breathe;
+                        ctx.drawImage(goal.canvas, gx - goal.pad, gy - goal.pad, goal.size, goal.size);
+                        ctx.globalAlpha = 1;
                     } else {
-                        floorTile(ctx, x, y, cell, r, c);
-                        if (game.isGoal(r, c)) {
-                            ctx.save();
-                            ctx.globalAlpha = breathe;
-                            goalRing(ctx, x, y, cell);
-                            ctx.restore();
-                        }
+                        ctx.save();
+                        ctx.globalAlpha = breathe;
+                        goalRing(ctx, gx, gy, cell);
+                        ctx.restore();
                     }
                 }
             }
 
-            // 箱子：压在目标点上就换成金色
+            // 箱子：压在目标点上就换成金色。投影、渐变、束带都是静态的，用预烘小图
             const anim = this.anim || { player: null, boxes: {} };
             game.getState().boxes.forEach((box) => {
                 const pos = this.animPos(anim.boxes[box.id], now) || box;
-                crate(
-                    ctx,
-                    ox + pos.col * cell,
-                    oy + pos.row * cell,
-                    cell,
-                    game.isGoal(box.row, box.col)
-                );
+                const bx = ox + pos.col * cell;
+                const by = oy + pos.row * cell;
+                const onGoal = game.isGoal(box.row, box.col);
+                const sprite = this.crateSprite(cell, onGoal);
+                if (sprite) {
+                    ctx.drawImage(sprite.canvas, bx - sprite.pad, by - sprite.pad, sprite.size, sprite.size);
+                } else {
+                    crate(ctx, bx, by, cell, onGoal);
+                }
             });
 
             // 玩家
@@ -588,6 +616,107 @@ function createPlayScene(app) {
                 const row = Math.floor((py - oy) / cell);
                 this.walkTo(row, col);
             });
+        },
+
+        /**
+         * 离屏小图工厂：按物理像素建画布，绘制时仍用设计稿单位。
+         * 小游戏里第二次 createCanvas() 拿到的是不上屏的 canvas；但浏览器测试壳
+         * 早先是把上屏 canvas 返回给所有人，拿它当离屏会直接画花屏幕，所以先比对引用，
+         * 不是新画布就返回 null，调用方退回「每帧直接画」。
+         */
+        bake(w, h, draw) {
+            const scale = app.pixelScale || 2;
+            let canvas = null;
+            if (typeof wx !== 'undefined' && typeof wx.createCanvas === 'function') {
+                try {
+                    canvas = wx.createCanvas();
+                } catch (error) {
+                    canvas = null;
+                }
+            }
+            if (!canvas || canvas === app.canvas) {
+                return null;
+            }
+            canvas.width = Math.max(1, Math.ceil(w * scale));
+            canvas.height = Math.max(1, Math.ceil(h * scale));
+            const c2 = canvas.getContext('2d');
+            c2.setTransform(scale, 0, 0, scale, 0, 0);
+            draw(c2);
+            return canvas;
+        },
+
+        /**
+         * 静态棋盘层：地板 + 墙。
+         * 只在「换关 / 格子大小变了 / 墙贴图刚加载好」时重烘一次，之后每帧一次 drawImage。
+         */
+        ensureBoardLayer(geo) {
+            const key = [
+                this.levelId,
+                Math.round(geo.cell * 10),
+                Math.round(geo.w),
+                Math.round(geo.h),
+                wallImageReady() ? 1 : 0,
+            ].join(':');
+            if (this.boardLayer && this.boardLayer.key === key) {
+                return this.boardLayer;
+            }
+            const lw = Math.ceil(geo.w);
+            const lh = Math.ceil(geo.h);
+            const canvas = this.bake(lw, lh, (c2) => {
+                c2.translate(-geo.x, -geo.y);
+                this.drawTiles(c2, geo);
+            });
+            this.boardLayer = canvas ? { key, canvas, x: geo.x, y: geo.y, w: lw, h: lh } : { key, canvas: null };
+            return this.boardLayer;
+        },
+
+        /** 逐格画地板 / 墙：只在烘焙静态层时调；离屏不可用时由 drawBoard 每帧兜底调用 */
+        drawTiles(ctx, geo) {
+            const game = this.game;
+            const { cell, x: ox, y: oy } = geo;
+            for (let r = 0; r < game.height; r += 1) {
+                for (let c = 0; c < game.width; c += 1) {
+                    if (game.isVoid(r, c)) {
+                        continue;
+                    }
+                    const x = ox + c * cell;
+                    const y = oy + r * cell;
+                    if (game.isWall(r, c)) {
+                        brickTile(ctx, x, y, cell);
+                    } else {
+                        floorTile(ctx, x, y, cell, r, c);
+                    }
+                }
+            }
+        },
+
+        /** 目标点小图（含 9px 冷色微光）：呼吸只改 alpha，不再每帧重算圆环 + 阴影 */
+        goalSprite(cell) {
+            const cache = this.spriteCache || (this.spriteCache = {});
+            const key = 'g' + Math.round(cell * 10);
+            if (key in cache) {
+                return cache[key];
+            }
+            const pad = Math.ceil(px(12));
+            const size = cell + pad * 2;
+            const canvas = this.bake(size, size, (c2) => goalRing(c2, pad, pad, cell));
+            cache[key] = canvas ? { canvas, pad, size } : null;
+            return cache[key];
+        },
+
+        /** 箱子小图：普通 / 已就位两种。投影、渐变、束带都不变，没必要每帧重画 */
+        crateSprite(cell, onGoal) {
+            const cache = this.spriteCache || (this.spriteCache = {});
+            const key = (onGoal ? 'c1' : 'c0') + Math.round(cell * 10);
+            if (key in cache) {
+                return cache[key];
+            }
+            // 投影 blur 14 + offsetY 3 + 深色描边，四周各留 18 设计单位刚好装下
+            const pad = Math.ceil(px(18));
+            const size = cell + pad * 2;
+            const canvas = this.bake(size, size, (c2) => crate(c2, pad, pad, cell, onGoal));
+            cache[key] = canvas ? { canvas, pad, size } : null;
+            return cache[key];
         },
 
         /**
@@ -945,11 +1074,32 @@ function createPlayScene(app) {
         },
 
         /**
-         * 落点高亮会一直呼吸闪烁（900ms 一个来回），只要它还在就必须连续出帧；
-         * 其余时候对局页是静止的，靠触摸和定时器标脏即可，不用空转。
+         * 有东西在动就必须连续出帧：
+         *   1. 落点高亮呼吸闪烁；
+         *   2. 位移补间还没走完（ANIM_MS）。
+         * 补间这一条以前漏了，手动推一步之后只画了 t=0 那一帧（画出来还在原来的格子），
+         * 下一帧要等主循环 250ms 的兜底才发现「哦该重画了」——玩家看到的就是
+         * 「按下去没反应，过一下才跳过去」。自动寻路因为带着 tapMark 一直出帧，所以不显。
          */
         isAnimating() {
-            return Boolean(this.tapMark);
+            if (this.tapMark || this.animPending) {
+                return true;
+            }
+            const anim = this.anim;
+            if (!anim) {
+                return false;
+            }
+            const now = Date.now();
+            if (anim.player && now - anim.player.start < ANIM_MS) {
+                return true;
+            }
+            const boxes = anim.boxes;
+            for (const id in boxes) {
+                if (now - boxes[id].start < ANIM_MS) {
+                    return true;
+                }
+            }
+            return false;
         },
 
         // ---------------- 操作 ----------------
@@ -979,6 +1129,8 @@ function createPlayScene(app) {
             this.playMoveSound(result, dr, dc);
             // 局面变了：存一下，退回选关页再进来能接着走
             this.schedulePersistRun();
+            // 立刻要一帧：不能等主循环 250ms 的兜底帧，否则这一步要「迟一拍」才画出来
+            app.invalidate();
             if (this.game.isWin()) {
                 this.handleWin(false);
             }
@@ -1134,6 +1286,7 @@ function createPlayScene(app) {
                 this.consumeUndoQuota();
                 app.sound('undo');
                 this.schedulePersistRun();
+                app.invalidate();
                 return;
             }
             if (!this.game.undo()) {
@@ -1142,6 +1295,7 @@ function createPlayScene(app) {
             this.consumeUndoQuota();
             app.sound('undo');
             this.schedulePersistRun();
+            app.invalidate();
         },
 
         /** 只在「真的退了一步」之后扣，被拦下或没得撤时不能扣 */
@@ -1183,6 +1337,9 @@ function createPlayScene(app) {
             app.sound('undo');
             // 已经回到开局：这一步会把本关存档清掉，再进来是全新一局
             this.persistRun();
+            // 补间要按新位置重算，并且立刻出一帧（否则等兜底帧才看见回到开局）
+            this.anim = null;
+            app.invalidate();
         },
 
         // ---------------- 重玩次数用尽：分享换次数 ----------------

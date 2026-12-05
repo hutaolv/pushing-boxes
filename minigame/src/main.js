@@ -70,20 +70,35 @@ const view = {
 };
 
 const app = new App(ctx, view);
+/**
+ * 场景做静态层烘焙要用到这两个：
+ *   canvas    —— 上屏画布本身（离屏工厂用它排除「桩把同一个 canvas 返回」的情况）
+ *   pixelScale —— 设计稿单位 → 物理像素，离屏图必须按物理像素建，否则 blit 会糊
+ */
+app.canvas = canvas;
+app.pixelScale = scale;
 
 // CSS 里的固定像素（圆角 5px、内描边 3px、噪点 1px）在小程序里不随格子缩放，
 // 换算成设计稿单位才能照搬到 canvas 上
 setPxScale(DESIGN_W / screenW);
 
-// 贴图异步加载：加载完成前 draw.js 会退回矢量/手绘画法，不会出现空白格
+// 贴图异步加载：加载完成前 draw.js 会退回矢量/手绘画法，不会出现空白格。
+// 加载完要主动标脏：按需出帧下没人会替它刷新，否则最多要等 250ms 兜底帧才换上贴图
 if (typeof wx.createImage === 'function') {
     const img = wx.createImage();
-    img.onload = () => setPlayerImage(img);
+    img.onload = () => {
+        setPlayerImage(img);
+        app.invalidate();
+    };
     img.src = 'images/player.png';
 
     // 砖墙用小程序那张 64×64 位图，构建时从 App.vue 的 base64 解出来
     const wall = wx.createImage();
-    wall.onload = () => setWallImage(wall);
+    wall.onload = () => {
+        setWallImage(wall);
+        // 静态棋盘层按「墙图就绪」分键，标脏后会在下一帧自动重烘一次
+        app.invalidate();
+    };
     wall.src = 'images/tile-wall.png';
 }
 
