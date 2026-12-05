@@ -80,8 +80,11 @@
              朋友圈无法用按钮触发，只能从右上角胶囊菜单进，这里补一行提示，
              否则玩家会以为「没有朋友圈入口」。 -->
         <view class="share-block">
-            <button class="btn btn-ghost share-btn" open-type="share">分享给好友 / 群聊</button>
-            <view class="share-tip">朋友圈：点右上角「···」→ 分享到朋友圈</view>
+            <button class="btn btn-ghost share-btn" open-type="share" @tap="markSharePending">
+                分享给好友 / 群聊
+            </button>
+            <view class="share-reward" v-if="shareDesc">{{ shareDesc }}</view>
+            <view class="share-tip" @tap="shareToTimeline">朋友圈：点右上角「···」→ 分享到朋友圈</view>
         </view>
 
         <!-- 规则说明：RULES 常量驱动，改文案只改数据不动模板 -->
@@ -113,6 +116,13 @@ import {
     checkInTotal as pouchCheckInTotal,
     isUnlimited as pouchIsUnlimited,
 } from '@/utils/pouch-store';
+// 首页的分享也能换次数：发的是「继续那一关」的重玩额度，撤销同时补满
+import {
+    getQuota,
+    grantRestart,
+    refillUndo,
+    SHARE_GRANT,
+} from '@/utils/quota-store';
 
 const RULES = [
     {
@@ -148,11 +158,30 @@ export default {
             pouchUnlimited: false,
             checkInLabel: '领取',
             checkInDesc: '',
+            // 分享换次数：挂在「继续」那一关上，文案要随剩余次数变
+            shareDesc: '',
+            shareLevel: 1,
+            // 分享面板没有「是否真的发出去」的回调，只能以「微信走了分享流程」为准，
+            // 用 pending（点了按钮）+ shareSheet（onShareAppMessage 已回调）+ onShow 三路判定
+            sharePending: false,
+            shareSheet: false,
+            shareGrantTimer: null,
         };
     },
 
     onShow() {
         this.refresh();
+        // 从分享面板回来：确认微信确实走过分享流程才补次数（面板还开着时不到账）
+        if (this.sharePending && this.shareSheet) {
+            this.grantShareQuota();
+        }
+    },
+
+    onUnload() {
+        if (this.shareGrantTimer) {
+            clearTimeout(this.shareGrantTimer);
+            this.shareGrantTimer = null;
+        }
     },
 
     methods: {
@@ -208,6 +237,110 @@ export default {
             this.allCleared = allCleared;
             // 宗师存量与签到状态：放在同一次刷新里，避免首页出现「按钮已签、说明还没更新」的中间态
             this.refreshCheckIn();
+            // 分享文案跟着「继续」那一关走，切关后要重算
+            this.refreshShare();
+        },
+
+        /**
+         * 刷新分享换次数的说明行。
+         * 只在**重玩次数用完**时出现：没用完时分享也补不出更多（上限 5），
+         * 常驻一行「还剩几次」只会让人以为要分享，反而碍事。
+         * 只读不写：进首页看到这行不会让次数变化，真正的发放只在 grantShareQuota。
+         */
+        refreshShare() {
+            this.shareLevel = this.continueLevel;
+            const quota = getQuota(this.continueLevel);
+            if (quota.unlimited || quota.restart > 0) {
+                this.shareDesc = '';
+                return;
+            }
+            this.shareDesc = '第 ' + this.continueLevel + ' 关重玩已用完 · 分享可得 ' + SHARE_GRANT + ' 次';
+        },
+
+        /**
+         * 点了分享按钮。这里**只挂标记、不发次数**：
+         * 按钮在 H5 里根本拉不起转发面板，真机上也要等 onShareAppMessage
+         * 被回调才算「微信真的在走分享流程」。8 秒内没等到就作废，
+         * 避免之后某个 onShow 把没分享的次数补上。
+         */
+        markSharePending() {
+            // #ifdef H5
+            uni.showToast({ title: '请在微信小程序里分享给好友 / 群', icon: 'none' });
+            return;
+            // #endif
+
+            this.sharePending = true;
+            this.shareSheet = false;
+            this.clearShareTimer();
+            this.shareGrantTimer = setTimeout(() => {
+                this.shareGrantTimer = null;
+                if (!this.shareSheet) {
+                    this.sharePending = false;
+                }
+            }, 8000);
+        },
+
+        /**
+         * 微信确认走了分享流程（点按钮或胶囊菜单都会回调 onShareAppMessage）。
+         * 4 秒后兜底发放，而不是 1.2 秒：分享面板通常还开着，
+         * 太短会让玩家在面板里就看见「次数自己涨了」。面板关掉回页面走 onShow，会更快到账。
+         */
+        armShareGrant() {
+            this.sharePending = true;
+            this.shareSheet = true;
+            this.clearShareTimer();
+            this.shareGrantTimer = setTimeout(() => {
+                this.shareGrantTimer = null;
+                this.grantShareQuota();
+            }, 4000);
+        },
+
+        clearShareTimer() {
+            if (this.shareGrantTimer) {
+                clearTimeout(this.shareGrantTimer);
+                this.shareGrantTimer = null;
+            }
+        },
+
+        /**
+         * 朋友圈没法用按钮拉起，只能从右上角胶囊菜单进。
+         * 这里**只给路径提示、不发次数**——点了这一行不代表分享过；
+         * 真正的发放挂在 onShareTimeline（用户点了「分享到朋友圈」才会回调）。
+         */
+        shareToTimeline() {
+            uni.showToast({
+                title: '点右上角「···」→ 分享到朋友圈，分享后自动到账',
+                icon: 'none',
+            });
+        },
+
+        /**
+         * 发放首页分享的次数：重玩 +5，撤销补满（重玩一次本来也会补满撤销，
+         * 这里一起补掉，玩家分享完直接就能连撤，不用先重开一局）。
+         */
+        grantShareQuota() {
+            if (!this.sharePending) {
+                return;
+            }
+            this.sharePending = false;
+            this.shareSheet = false;
+            this.clearShareTimer();
+
+            const levelId = this.shareLevel;
+            const quota = getQuota(levelId);
+            // 还没用完就不发：这条入口只在「重玩用完」时才有意义，
+            // 否则等于普通转发，不该凭空多给次数（也不弹提示打扰玩家）
+            if (quota.unlimited || quota.restart > 0) {
+                this.refreshShare();
+                return;
+            }
+            grantRestart(levelId, SHARE_GRANT);
+            refillUndo(levelId);
+            this.refreshShare();
+            uni.showToast({
+                title: '第 ' + levelId + ' 关 · 重玩 +' + SHARE_GRANT + '，撤销已补满',
+                icon: 'none',
+            });
         },
 
         /**
@@ -284,12 +417,17 @@ export default {
     },
 
     onShareAppMessage() {
-        // 微信转发面板（好友 / 群聊）用这个；落地页固定首页，见 share.js 的说明
+        // 微信转发面板（好友 / 群聊）用这个；落地页固定首页，见 share.js 的说明。
+        // 这个钩子被调用 = 微信真的在走分享流程，次数从这里开始计时发放
+        this.armShareGrant();
         return shareMessage();
     },
 
     onShareTimeline() {
-        // 朋友圈分享入口只有定义了本方法才会出现在胶囊菜单里
+        // 朋友圈分享入口只有定义了本方法才会出现在胶囊菜单里。
+        // 这个回调只在玩家真的点了「分享到朋友圈」时才触发，所以首页的次数挂在这里发，
+        // 而不是点提示文字时就发——那样等于「没分享也到账」。
+        this.armShareGrant();
         return shareTimeline();
     },
 };
@@ -446,9 +584,18 @@ export default {
     border: none;
 }
 
+/* 奖励说明：金色，和签到角标同一语汇，让「分享能换次数」一眼可见 */
+.share-reward {
+    margin-top: 12rpx;
+    text-align: center;
+    font-size: 20rpx;
+    color: #a98544;
+    letter-spacing: 1rpx;
+}
+
 /* 朋友圈提示用弱化色：它是「说明」不是操作项，避免和上面的按钮抢注意力 */
 .share-tip {
-    margin-top: 12rpx;
+    margin-top: 10rpx;
     text-align: center;
     font-size: 20rpx;
     color: #7b828a;
