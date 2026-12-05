@@ -12,6 +12,7 @@
 import { C, W } from '../theme.js';
 import { text, fillRound, strokeRound, gradient, measure, wrapLines, wrapText } from '../draw.js';
 import { GROUPS } from '../../../src/utils/honors.js';
+import { createFling } from '../fling.js';
 
 /** 徽章配色：铜 / 银 / 金 / 隐藏，和称号项里的 tier 对应 */
 const TIER = {
@@ -32,6 +33,7 @@ const EMBLEM = 84;
 
 function createHonorsScene(app) {
     return {
+        ...createFling(),
         scrollY: 0,
         contentH: 0,
         viewH: 0,
@@ -45,6 +47,7 @@ function createHonorsScene(app) {
         onDrag(dx, dy) {
             // 内容跟着手指走（手指往上 dy<0 → 内容上移），与小程序的页面滚动同向
             this.scrollY = this.clamp(this.scrollY - dy);
+            this.trackFling(dy);
         },
 
         clamp(v) {
@@ -52,7 +55,16 @@ function createHonorsScene(app) {
             return Math.max(0, Math.min(max, v));
         },
 
+        /** 内容坐标里 (y, h) 这一块会不会出现在视口里；留余量给小圆角与卡片描边 */
+        isVisible(y, h) {
+            const margin = 240;
+            return y + h >= this.scrollY - margin && y <= this.scrollY + this.viewH + margin;
+        },
+
         draw(ctx) {
+            // 惯性滑行先推进一帧
+            this.stepFling();
+
             const w = app.view.w;
             const h = app.view.h;
             const items = app.honors();
@@ -185,7 +197,12 @@ function createHonorsScene(app) {
                 }
 
                 list.forEach((item) => {
-                    const h = this.drawItem(ctx, PAD, y, CW, item, reg);
+                    const h = this.itemHeight(ctx, item, CW);
+                    // 视口外的卡不画：称号墙有 100 多张卡，每张要折行、量宽、画徽章，
+                    // 全画一遍正是这里每帧 900 多次 measureText 的来源。高度照常推进
+                    if (this.isVisible(y, h)) {
+                        this.drawItem(ctx, PAD, y, CW, item, reg);
+                    }
                     y += h + 18;
                 });
                 y += 8;
@@ -208,9 +225,19 @@ function createHonorsScene(app) {
         },
 
         /**
-         * 一枚称号卡，返回卡高。
-         * 高度按描述行数算：固定部分是「上边距 + 名称行 + 间距 + 进度条 + 下边距」，
+         * 卡片高度：固定部分是「上边距 + 名称行 + 间距 + 进度条 + 下边距」，
          * 描述可能折成两行，所以不能写死。
+         * 单独抽出来是因为滚动时要用它判断这张卡在不在视口里——
+         * 不画也得知道它占多高。
+         */
+        itemHeight(ctx, item, w) {
+            const mainW = w - CARD_PAD * 2 - EMBLEM - 22;
+            const descH = wrapLines(ctx, item.desc, mainW, 23).length * 34;
+            return Math.max(EMBLEM, 35 + 8 + descH + 14 + 8) + CARD_PAD * 2;
+        },
+
+        /**
+         * 一枚称号卡，返回卡高。
          */
         drawItem(ctx, x, y, w, item, reg) {
             const on = item.unlocked;
@@ -218,9 +245,9 @@ function createHonorsScene(app) {
 
             const mainX = x + CARD_PAD + EMBLEM + 22;
             const mainW = w - CARD_PAD * 2 - EMBLEM - 22;
-            const descLines = wrapLines(ctx, item.desc, mainW, 23);
-            const descH = descLines.length * 34;
-            const cardH = Math.max(EMBLEM, 35 + 8 + descH + 14 + 8) + CARD_PAD * 2;
+            const cardH = this.itemHeight(ctx, item, w);
+            // 折行结果走 wrapLines 的缓存，这里再取一次不产生额外测量
+            const descH = wrapLines(ctx, item.desc, mainW, 23).length * 34;
 
             // 卡片本体
             fillRound(ctx, x, y, w, cardH, 14, on ? C.panel : '#1f2226');

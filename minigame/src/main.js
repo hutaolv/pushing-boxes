@@ -117,6 +117,8 @@ wx.onTouchStart((e) => {
     if (scene && scene.onTouchStart) {
         scene.onTouchStart(p.x, p.y);
     }
+    // 按下可能改变按压态 / 打断上一次滑行，需要立刻重画
+    app.invalidate();
 });
 
 wx.onTouchMove((e) => {
@@ -141,17 +143,25 @@ wx.onTouchMove((e) => {
             scene.onDrag(dx, dy);
         }
     }
+    // 拖动改了滚动位置：通知主循环出一帧，否则要等下一个兜底帧才动
+    app.invalidate();
 });
 
 wx.onTouchEnd(() => {
     if (!gesture) {
         return;
     }
-    // 没拖动就当点击：命中当前场景本帧登记的热区
+    const scene = app.current();
     if (!gesture.moved) {
+        // 没拖动就当点击：命中当前场景本帧登记的热区
         app.tap(gesture.startX, gesture.startY);
+    } else if (scene && scene.onTouchEnd) {
+        // 拖动结束：列表页据此起滑（惯性），对局页没有这个方法，不受影响
+        scene.onTouchEnd();
     }
     gesture = null;
+    // 点击可能换了场景 / 弹了提示，统统一帧内反映出来
+    app.invalidate();
 });
 
 // ---------------- 生命周期 ----------------
@@ -178,7 +188,8 @@ try {
         wx.onShareAppMessage(() => app.shareConf());
     }
     if (typeof wx.onShareTimeline === 'function') {
-        wx.onShareTimeline(() => app.shareTimelineConf());
+        // 包一层：除了给卡片文案，还要让当前场景知道「玩家确实点了分享到朋友圈」
+        wx.onShareTimeline(() => app.timelineShare());
     }
 } catch (error) {
     // 旧基础库没有这些 API：转发入口不可用不影响玩法
@@ -191,12 +202,26 @@ const raf =
         ? requestAnimationFrame
         : (cb) => setTimeout(() => cb(Date.now()), 33);
 
-let last = 0;
+/**
+ * 按需出帧。
+ * 之前这里是「now - last > 24 才画」，本意是省电，实际把帧率砍成了 30fps
+ * （rAF 间隔 16.7ms，小于 24 就每两帧画一次），滚动看着就是一格一格跳。
+ * 现在改成：脏了就画，且有动画（惯性/闪烁/提示淡出）时连续画到动画结束，
+ * 鼠标静止的首页反而一帧都不画——既顺又比原来省电。
+ *
+ * 兜底：任何改了状态却忘了 invalidate 的地方，最多 250ms 内也会自己刷新一次。
+ */
+const WATCHDOG_MS = 250;
+let lastPaint = 0;
+
 function tick(now) {
-    // 限制到约 40fps：推箱子是静态画面，60fps 只会让手机更热
-    if (!now || now - last > 24) {
-        last = now || Date.now();
-        app.render();
+    const t = now || Date.now();
+    if (t - lastPaint > WATCHDOG_MS) {
+        app.invalidate();
+    }
+    if (app.needsFrame()) {
+        lastPaint = t;
+        app.render(t);
     }
     raf(tick);
 }

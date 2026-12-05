@@ -122,14 +122,35 @@ function text(ctx, str, x, y, opts) {
 }
 
 /**
+ * 宽度缓存。
+ * measureText 在手机上并不便宜，而滚动时每帧都要把整页重新量一遍：
+ * 首页每帧 282 次、称号墙 916 次，全是同一批字符串重复量。
+ * 键里带字号/字重/mono，换个字体就是另一条记录；同一台设备上字体不会变，
+ * 所以缓存跨帧复用是安全的。
+ */
+const measureCache = new Map();
+const MEASURE_CACHE_MAX = 1500;
+
+/**
  * 量文字宽度（用于居中排版、按钮定宽、紧跟文字定位）。
  * mono 必须和真正绘制时的 mono 一致：等宽字体和 sans-serif 的数字宽度差很多，
  * 量一种字体、画另一种字体，后面紧跟着的文字就会压上去或者离太远
  * —— HUD 里「#001 方寸」贴在一起就是这么来的。
  */
 function measure(ctx, str, size, weight, mono) {
+    const key = (size || 28) + '|' + (weight || W.regular) + '|' + (mono ? 'm' : 's') + '|' + str;
+    const hit = measureCache.get(key);
+    if (hit !== undefined) {
+        return hit;
+    }
     setFont(ctx, size, weight, mono);
-    return ctx.measureText(str).width;
+    const width = ctx.measureText(str).width;
+    // 满了直接清空：这个缓存只是省重复测量，没有任何状态依赖，清掉重建不会出错
+    if (measureCache.size > MEASURE_CACHE_MAX) {
+        measureCache.clear();
+    }
+    measureCache.set(key, width);
+    return width;
 }
 
 // 中文禁则用的两组字符：
@@ -139,13 +160,27 @@ const NO_LINE_END = '「『（《【“‘';
 const NO_LINE_START = '」』）》】”’、，。！？；：';
 
 /**
+ * 断行结果缓存：同一段文案 + 同一宽度，换行位置永远一样，
+ * 没必要每次滚动都逐字试宽（称号墙一帧 900 多次 measureText 主要来自这里）。
+ * 数组按只读约定复用，调用方（wrapText / 各场景）只 forEach，不就地修改。
+ */
+const wrapCache = new Map();
+const WRAP_CACHE_MAX = 400;
+
+/**
  * 按宽度把一段文字切成多行。
  * 中文没有空格，只能逐字试宽；英文单词不特殊处理——
  * 本项目要断行的只有中文说明文案，逐字已足够。
  * 额外做了两条最基础的禁则，避免引号/标点被拆到不合语法的那一侧。
  */
 function wrapLines(ctx, str, maxWidth, size, weight) {
-    setFont(ctx, size || 24, weight);
+    const fontSize = size || 24;
+    const key = fontSize + '|' + (weight || W.regular) + '|' + maxWidth + '|' + str;
+    const cached = wrapCache.get(key);
+    if (cached) {
+        return cached;
+    }
+    setFont(ctx, fontSize, weight);
     const lines = [];
     let line = '';
     for (let i = 0; i < str.length; i += 1) {
@@ -172,6 +207,10 @@ function wrapLines(ctx, str, maxWidth, size, weight) {
     if (line) {
         lines.push(line);
     }
+    if (wrapCache.size > WRAP_CACHE_MAX) {
+        wrapCache.clear();
+    }
+    wrapCache.set(key, lines);
     return lines;
 }
 

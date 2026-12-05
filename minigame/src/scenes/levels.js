@@ -13,6 +13,7 @@ import { C, W } from '../theme.js';
 import { text, fillRound, strokeRound, gradient, measure, wrapLines, wrapText } from '../draw.js';
 import { CHAPTERS, LEVELS, LEVEL_COUNT } from '@level-data';
 import { isStrictUnlock } from '../../../src/utils/app-config.js';
+import { createFling } from '../fling.js';
 
 /** 页面左右内边距，对应 .page 的 32rpx */
 const PAD = 32;
@@ -32,6 +33,7 @@ function pad3(id) {
 
 function createLevelsScene(app) {
     return {
+        ...createFling(),
         scrollY: 0,
         contentH: 0,
         viewH: 0,
@@ -45,6 +47,7 @@ function createLevelsScene(app) {
         onDrag(dx, dy) {
             // 内容跟着手指走（手指往上 dy<0 → 内容上移），与小程序的页面滚动同向
             this.scrollY = this.clamp(this.scrollY - dy);
+            this.trackFling(dy);
         },
 
         clamp(v) {
@@ -52,7 +55,20 @@ function createLevelsScene(app) {
             return Math.max(0, Math.min(max, v));
         },
 
+        /**
+         * 内容坐标里 (y, h) 这一块会不会出现在视口里。
+         * 留 240 的余量，把圆角描边、卡片投影和快速滑动时的半张卡都包住，
+         * 免得滑到边缘时看见卡片「突然长出来」。
+         */
+        isVisible(y, h) {
+            const margin = 240;
+            return y + h >= this.scrollY - margin && y <= this.scrollY + this.viewH + margin;
+        },
+
         draw(ctx) {
+            // 惯性滑行先推进一帧，再按新位置绘制
+            this.stepFling();
+
             const w = app.view.w;
             const h = app.view.h;
             this.viewH = h;
@@ -214,7 +230,12 @@ function createLevelsScene(app) {
                         const row = Math.floor(index / 2);
                         const x = PAD + col * (CW - TILE_W);
                         const ty = y + row * (TILE_H + TILE_GAP);
-                        this.drawTile(ctx, x, ty, level, reg);
+                        // 视口外的卡片不画：整页展开有 200 张，滚动时只有七八张可见，
+                        // 全画一遍等于每帧白搭 1000 多次文字绘制。
+                        // 高度照常推进（下面那行 y += 用的是行数），只是跳过绘制
+                        if (this.isVisible(ty, TILE_H)) {
+                            this.drawTile(ctx, x, ty, level, reg);
+                        }
                     });
                     const rows = Math.ceil(levels.length / 2);
                     y += rows * (TILE_H + TILE_GAP);

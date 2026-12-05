@@ -29,6 +29,13 @@ import {
 } from '../draw.js';
 import { LEVEL_COUNT } from '@level-data';
 import { isStrictUnlock } from '../../../src/utils/app-config.js';
+import { createFling } from '../fling.js';
+import {
+    getQuota,
+    grantRestart,
+    refillUndo,
+    SHARE_GRANT,
+} from '../../../src/utils/quota-store.js';
 
 /** 页面左右内边距，对应 .page 的 32rpx */
 const PAD = 32;
@@ -60,20 +67,32 @@ const RULES = [
 
 function createHomeScene(app) {
     return {
+        ...createFling(),
         scrollY: 0,
         contentH: 0,
         viewH: 0,
+
+        // 分享换次数：发的是「继续」那一关的重玩额度，撤销同时补满。
+        // null = 还没算过；'' / 有值 = 算过了（空串表示不显示这行）
+        shareLevel: 1,
+        shareDesc: null,
+        sharePending: false,
+        shareGrantTimer: null,
 
         enter() {
             // 每次回到首页都重算：签到、通关都会改动这两块数据
             app.refreshProgress();
             app.refreshPouch();
+            // 剩余次数可能刚在对局里被用掉，强制下一帧重算文案
+            this.shareDesc = null;
         },
 
         onDrag(dx, dy) {
             // 内容跟着手指走：手指往上（dy<0）→ scrollY 变大 → 内容上移，露出下面的内容。
             // 写成 +dy 的话方向是反的（往上滑不动，往下滑才翻页），和小程序页面正好相反。
             this.scrollY = this.clamp(this.scrollY - dy);
+            // 采样速度：抬手后靠它继续滑一段，和小程序的页面滚动一致
+            this.trackFling(dy);
         },
 
         clamp(v) {
@@ -82,6 +101,9 @@ function createHomeScene(app) {
         },
 
         draw(ctx) {
+            // 惯性滑行：先按真实时间推进一帧再画，画面不会落后一帧
+            this.stepFling();
+
             const w = app.view.w;
             const h = app.view.h;
             const top = NAV_H;
@@ -218,6 +240,14 @@ function createHomeScene(app) {
                 continueLabel = '重温最后一关';
             } else if (cleared > 0) {
                 continueLabel = '继续第 ' + continueLevel + ' 关';
+            }
+
+            // 分享文案挂在「继续」这一关上：关卡变了或还没算过就重算。
+            // 不在每帧读存储，只在变化时读一次（getStorageSync 每帧调会拖慢渲染）。
+            // null 才是「没算过」——空串是算过但不用显示（次数没用完）
+            if (this.shareLevel !== continueLevel || this.shareDesc === null) {
+                this.shareLevel = continueLevel;
+                this.refreshShare();
             }
 
             const progH = 30 + 44 + 18 + 12 + 28 + 92 + (allCleared ? 46 : 0) + 30;
@@ -417,10 +447,26 @@ function createHomeScene(app) {
             });
             reg(PAD, y, CW, 92, () => {
                 app.sound('step');
-                app.share();
+                this.markShare();
             });
+            // 按钮占高 92，先推过去；下面的说明行是在按钮「下方」叠加，不是压在按钮上
             y += 92;
-            y += 12;
+            // 奖励说明：只在重玩用完时出现（金色小字，和签到角标同一语汇）。
+            // 没用完时整行不画、不占高度，和小程序那边 v-if 的效果一致
+            if (this.shareDesc) {
+                y += 12;
+                text(ctx, this.shareDesc, PAD + CW / 2, y + 14, {
+                    size: 20,
+                    color: '#a98544',
+                    align: 'center',
+                    maxWidth: CW,
+                });
+                y += 28 + 10;
+            } else {
+                y += 10;
+            }
+
+            // 朋友圈只能从胶囊菜单进：点这一行只给提示，分享动作在胶囊菜单里完成
             text(
                 ctx,
                 '朋友圈：点右上角「···」→ 分享到朋友圈',
@@ -428,6 +474,7 @@ function createHomeScene(app) {
                 y + 14,
                 { size: 20, color: '#7b828a', align: 'center' }
             );
+            reg(PAD, y, CW, 28, () => this.shareTimelineTip());
             y += 28;
 
             // ================= 规则 =================
@@ -493,6 +540,102 @@ function createHomeScene(app) {
         chapterOfUnlocked() {
             const unlocked = app.progress.unlocked || 1;
             return Math.max(1, Math.ceil(unlocked / 28));
+        },
+
+        // ---------------- 分享换次数 ----------------
+
+        /**
+         * 刷新奖励说明行。
+         * 只在**重玩次数用完**时出现：没用完时分享也补不出更多（上限 5），
+         * 常驻一行「还剩几次」只会让人以为要分享，反而碍事。
+         * 只读不写：看到这行不会让次数变化，真正的发放只在 grantShare。
+         */
+        refreshShare() {
+            const quota = getQuota(this.shareLevel);
+            if (quota.unlimited || quota.restart > 0) {
+                this.shareDesc = '';
+                return;
+            }
+            this.shareDesc =
+                '第 ' + this.shareLevel + ' 关重玩已用完 · 分享可得 ' + SHARE_GRANT + ' 次';
+        },
+
+        /**
+         * 挂起发放。小游戏没有「分享成功」回调，也无法知道面板何时关闭，
+         * 所以只能定时兜底——但拉长到 4 秒，避免面板刚弹出来就看见次数自己涨。
+         * 切回前台（onShow）会更快到账。
+         */
+        armShare() {
+            this.sharePending = true;
+            if (this.shareGrantTimer) {
+                clearTimeout(this.shareGrantTimer);
+            }
+            this.shareGrantTimer = setTimeout(() => {
+                this.shareGrantTimer = null;
+                this.grantShare();
+            }, 4000);
+        },
+
+        /**
+         * 点了分享按钮：先确认真的拉起了转发面板（测试壳 / 旧基础库没有
+         * wx.shareAppMessage，app.share() 返回 false），拉不起来就不发次数。
+         */
+        markShare() {
+            if (!app.share()) {
+                return;
+            }
+            this.armShare();
+        },
+
+        /**
+         * 朋友圈入口在胶囊菜单里，代码拉不起来：这里**只给路径提示、不发次数**，
+         * 点了这一行不代表分享过。发放挂在 onTimelineShare（wx.onShareTimeline 回调）。
+         */
+        shareTimelineTip() {
+            app.toast('点右上角「···」→ 分享到朋友圈，分享后自动到账');
+        },
+
+        /** 玩家真的点了「分享到朋友圈」：挂起发放 */
+        onTimelineShare() {
+            this.armShare();
+        },
+
+        /** 回到首页（等价小程序 onShow）：把挂起的次数补上 */
+        onShow() {
+            if (this.sharePending) {
+                this.grantShare();
+            }
+        },
+
+        /**
+         * 发放首页分享的次数：重玩 +5，撤销补满。
+         * 重玩一次本来也会补满撤销，这里一起补掉，分享完直接就能连撤，不用先重开一局。
+         */
+        grantShare() {
+            if (!this.sharePending) {
+                return;
+            }
+            this.sharePending = false;
+            if (this.shareGrantTimer) {
+                clearTimeout(this.shareGrantTimer);
+                this.shareGrantTimer = null;
+            }
+            // 说明行的文案会随剩余次数变化；这条路径由定时器/onShow 触发，不在触摸里，
+            // 必须自己标脏，否则要等兜底帧才更新
+            app.invalidate();
+
+            const levelId = this.shareLevel;
+            const quota = getQuota(levelId);
+            // 还没用完就不发：这条入口只在「重玩用完」时才有意义，
+            // 否则等于普通转发，不该凭空多给次数（也不弹提示打扰玩家）
+            if (quota.unlimited || quota.restart > 0) {
+                this.refreshShare();
+                return;
+            }
+            grantRestart(levelId, SHARE_GRANT);
+            refillUndo(levelId);
+            this.refreshShare();
+            app.toast('第 ' + levelId + ' 关 · 重玩 +' + SHARE_GRANT + '，撤销已补满', 1800);
         },
 
         /** 首页用默认分享标题（对应小程序 index.vue 的 onShareAppMessage 不传参） */

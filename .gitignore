@@ -33,3 +33,6 @@ tools/.verify-*.mjs
 
 # 贴图处理的中间产物（原始抠图、尺寸预览），成品是 src/static/player.png
 .tmp-player/
+
+# 微信开发者工具的个人配置（含本机路径、编译缓存），不进仓库
+minigame/project.private.config.json

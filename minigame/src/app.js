@@ -71,7 +71,40 @@ class App {
         this.toastText = '';
         this.toastUntil = 0;
 
+        // 脏标记：主循环只在「有东西变了」或「有动画在跑」时才出一帧。
+        // 之前是每帧无脑重绘、还主动砍到 30fps——既费电又卡，见 needsFrame 的说明
+        this.dirty = true;
+        /** 本帧的时间戳（Date.now），场景画动画时统一读它，避免各自取时间 */
+        this.now = Date.now();
+
         this.goto('home');
+    }
+
+    // ---------------- 帧调度 ----------------
+
+    /** 标记画面已过期，下一帧重画。任何改了可见状态的地方都要调一次 */
+    invalidate() {
+        this.dirty = true;
+    }
+
+    /**
+     * 这一帧要不要画。
+     * 三种情况必须出帧：
+     *   1. 有状态变化（dirty）；
+     *   2. 浮动提示还在——它有淡出，必须连续画；
+     *   3. 当前场景有自走动画（滚动惯性、落点闪烁、宗师推演）。
+     * 其余时候（静止的首页、停在结算面板上）一帧都不画：
+     * 以前空闲也按 30fps 全量重绘，手机一直发热，热到降频再滚动就更卡。
+     */
+    needsFrame() {
+        if (this.dirty) {
+            return true;
+        }
+        if (this.toastText) {
+            return true;
+        }
+        const scene = this.current();
+        return Boolean(scene && scene.isAnimating && scene.isAnimating());
     }
 
     // ---------------- 导航 ----------------
@@ -87,6 +120,7 @@ class App {
             scene.enter(params || {});
         }
         this.hits = [];
+        this.invalidate();
     }
 
     /** 替换当前场景（结算页「下一关」用，避免栈越积越深） */
@@ -112,6 +146,7 @@ class App {
         if (revealed && revealed !== this.scenes.play && revealed.enter) {
             revealed.enter({});
         }
+        this.invalidate();
     }
 
     current() {
@@ -201,6 +236,19 @@ class App {
         return { title: conf.title, query: conf.query };
     }
 
+    /**
+     * 朋友圈分享被触发（wx.onShareTimeline 里调）：先通知当前场景，再回卡片。
+     * 这个回调只在玩家真的点了「分享到朋友圈」时来，所以首页/对局页的
+     * 「分享换次数」都挂在这里发——点提示文字不发，避免没分享也到账。
+     */
+    timelineShare() {
+        const scene = this.current();
+        if (scene && scene.onTimelineShare) {
+            scene.onTimelineShare();
+        }
+        return this.shareTimelineConf();
+    }
+
     // ---------------- 生命周期 ----------------
 
     /** 切后台（等价小程序 onHide）：把正在进行的推演一次走完，避免扣了次数没通关 */
@@ -209,6 +257,8 @@ class App {
         if (scene && scene.onHide) {
             scene.onHide();
         }
+        // 切后台期间可能过了一夜，回来要重算签到/额度，先标脏
+        this.invalidate();
     }
 
     /** 回前台（等价小程序 onShow）：重读可能被别处改过的三份状态 */
@@ -220,6 +270,7 @@ class App {
         if (scene && scene.onShow) {
             scene.onShow();
         }
+        this.invalidate();
     }
 
     // ---------------- 音效 ----------------
@@ -251,6 +302,7 @@ class App {
     toast(msg, duration) {
         this.toastText = msg;
         this.toastUntil = Date.now() + (duration || 1400);
+        this.invalidate();
     }
 
     /**
@@ -295,9 +347,18 @@ class App {
 
     // ---------------- 渲染 ----------------
 
-    render() {
+    /**
+     * 画一帧。
+     * @param {number} [now] 主循环给的时间戳；缺省用 Date.now()
+     */
+    render(now) {
         const ctx = this.ctx;
         const { w, fullH, top } = this.view;
+
+        // 先清脏标记再画：绘制过程中如果又有状态变化（比如换了场景），
+        // 那一帧画的是旧状态，标记得留到下一帧，不能在这里一起清掉
+        this.dirty = false;
+        this.now = now || Date.now();
 
         // 背景铺满整屏（含状态栏那一条），否则刘海区域会露出画布的黑底
         ctx.clearRect(0, 0, w, fullH);
