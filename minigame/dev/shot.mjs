@@ -7,7 +7,8 @@
  *
  *   node dev/shot.mjs "out.png" "http://127.0.0.1:8123/web/index.html?scene=home"
  *
- * 可选环境变量：W / H / DPR（默认 375 / 812 / 2）、WAIT（导航后等待毫秒数，默认 2000）
+ * 可选环境变量：W / H / DPR（默认 375 / 812 / 2）、WAIT（导航后等待毫秒数，默认 2000）、
+ * EVAL（截图前在页面里执行的一段表达式，用来把界面驱动到某个状态，比如弹分享卡）
  */
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdtempSync } from 'node:fs';
@@ -19,6 +20,7 @@ const W = Number(process.env.W) || 375;
 const H = Number(process.env.H) || 812;
 const DPR = Number(process.env.DPR) || 2;
 const WAIT = Number(process.env.WAIT) || 2000;
+const EVAL = process.env.EVAL || '';
 
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const profile = mkdtempSync(join(tmpdir(), 'shot-'));
@@ -94,6 +96,20 @@ await sleep(1400);
 // 页面里的场景切换是 setTimeout(120) + 主动 render，多等一会儿让贴图与 toast 落定；
 // 需要看「推演跑完」这类过程结果时用 WAIT 拉长（宗师整关约 9 秒）
 await sleep(WAIT);
+
+// 需要截「某个中间状态」时用 EVAL 驱动（例：把重玩次数扣光弹出分享卡），
+// 执行完再等一小会儿让这一帧画出来
+if (EVAL) {
+    const r = await send('Runtime.evaluate', {
+        expression: EVAL,
+        awaitPromise: true,
+        returnByValue: true,
+    });
+    if (r.result && r.result.exceptionDetails) {
+        console.error('[eval]', JSON.stringify(r.result.exceptionDetails).slice(0, 400));
+    }
+    await sleep(500);
+}
 
 const shot = await send('Page.captureScreenshot', { format: 'png' });
 if (!shot.result) {

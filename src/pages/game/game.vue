@@ -125,19 +125,47 @@
                     <!-- 角标跟按钮一起变灰：推演中按钮不可用，次数还亮着金色会显得「能点」 -->
                     <text :class="['pouch-badge', pouchUsable && !solving ? '' : 'badge-off']">{{ pouchText }}</text>
                 </view>
-                <!-- 没有可撤销步骤、或宗师正在推演时置灰（逻辑里 handleUndo 也会拦下来只给提示） -->
+                <!-- 没有可撤销步骤、撤销次数用完、或宗师正在推演时置灰（逻辑里 handleUndo 也会拦下来只给提示） -->
                 <view
-                    :class="['action', canUndo && !solving ? '' : 'disabled']"
+                    :class="['action', canUndo && !solving && (quotaUnlimited || undoLeft > 0) ? '' : 'disabled']"
                     hover-class="action-on"
                     @tap="handleUndo"
                 >
                     <text class="act-icon">↺</text>
                     <text class="act-label mono">撤销</text>
+                    <!-- 本关剩余撤销次数：每重玩一次都会补满 5 次（utils/quota-store.js） -->
+                    <text
+                        :class="['pouch-badge', 'badge-quota', quotaUnlimited || undoLeft > 0 ? '' : 'badge-off']"
+                    >{{ quotaUnlimited ? '∞' : undoLeft }}</text>
                 </view>
-                <!-- 推演中重玩会打断已扣费的宗师，一并置灰 -->
-                <view :class="['action', solving ? 'disabled' : '']" hover-class="action-on" @tap="handleRestart">
-                    <text class="act-icon">⟳</text>
-                    <text class="act-label mono">重玩</text>
+                <!-- 推演中重玩会打断已扣费的宗师，一并置灰。
+                     重玩次数为 0 时整块换成「分享」：图标变分享、标签写清能换到几次，
+                     点下去弹的是分享卡（handleRestart 里拦的）。不置灰也不留「0」，
+                     置灰和 0 都像是在说「这局没救了」 -->
+                <view
+                    :class="['action', solving ? 'disabled' : '', restartShare ? 'action-share' : '']"
+                    hover-class="action-on"
+                    @tap="handleRestart"
+                >
+                    <template v-if="restartShare">
+                        <!-- 三点连线（微信那套分享图标），三个圆点 + 两根斜线拼出来：
+                             '⤴' 这类字符在部分安卓机型上会缺字形，变成豆腐块 -->
+                        <view class="act-icon act-share">
+                            <view class="as-line as-line-up"></view>
+                            <view class="as-line as-line-down"></view>
+                            <view class="as-dot as-dot-1"></view>
+                            <view class="as-dot as-dot-2"></view>
+                            <view class="as-dot as-dot-3"></view>
+                        </view>
+                        <text class="act-label mono">分享得次数</text>
+                    </template>
+                    <template v-else>
+                        <text class="act-icon">⟳</text>
+                        <text class="act-label mono">重玩</text>
+                        <text
+                            :class="['pouch-badge', 'badge-quota', quotaUnlimited || restartLeft > 0 ? '' : 'badge-off']"
+                        >{{ quotaUnlimited ? '∞' : restartLeft }}</text>
+                    </template>
                 </view>
             </view>
         </view>
@@ -157,6 +185,27 @@
                     <view class="btn btn-ghost win-btn" @tap="showPouchAsk = false">再想想</view>
                     <view class="btn btn-primary win-btn" @tap="confirmPouch">交给宗师</view>
                 </view>
+            </view>
+        </view>
+
+        <!-- 重玩次数用完：分享换 5 次。
+             层级与宗师确认一致（z-index 60），要盖住操作区；
+             微信拿不到「是否真的分享出去」的回调，所以以「点了按钮」为准发次数 -->
+        <view v-if="showShareQuota" class="mask mask-top">
+            <view class="pouch-card">
+                <view class="share-emblem">⟳</view>
+                <view class="pouch-title">重玩次数用完了</view>
+                <view class="pouch-desc">分享给好友或群聊，可以再获得 {{ shareGrant }} 次重玩次数。</view>
+                <view class="pouch-note">
+                    分享得到的次数马上就能用，重玩一次还会把撤销补满 5 次。
+                    不想分享也可以，明天会自动恢复 5 次重玩、5 次撤销。
+                </view>
+                <!-- open-type="share" 会拉起转发面板，同时触发 onShareAppMessage -->
+                <button class="btn btn-primary share-btn" open-type="share" @tap="markSharePending">
+                    分享给好友 / 群
+                </button>
+                <view class="btn btn-ghost share-btn" @tap="shareToTimeline">分享到朋友圈</view>
+                <view class="share-cancel" @tap="showShareQuota = false">暂不分享，明天再来</view>
             </view>
         </view>
 
@@ -236,6 +285,17 @@ import {
     isUnlimited as pouchIsUnlimited,
     rewardOnClear,
 } from '@/utils/pouch-store';
+// 每关的撤销 / 重玩额度：撤销 5 次、重玩 5 次，重玩会把撤销补满，分享可再拿 5 次重玩
+import {
+    getQuota,
+    consumeUndo,
+    consumeRestart,
+    refillUndo,
+    grantRestart,
+    SHARE_GRANT,
+} from '@/utils/quota-store';
+// 断点续玩：退出对局再进来，人和箱子还在原处（按关卡存，见 utils/run-store.js）
+import { saveRun, loadRun, clearRun } from '@/utils/run-store';
 // 音效：文件由 tools/gen-sfx.cjs 生成到 static/sfx，这里只管触发时机
 import {
     play as playSfx,
@@ -304,6 +364,24 @@ export default {
             pushes: 0,
             undoCount: 0,
             canUndo: false,
+            // 本关剩余额度（utils/quota-store.js）：撤销 5 次、重玩 5 次，跨天重置。
+            // 调试构建 unlimited = true，界面显示 ∞ 且不扣减
+            undoLeft: 5,
+            restartLeft: 5,
+            // 重玩次数为 0：右下角那个键整体换成「分享」，由 refreshQuota() 同步
+            restartShare: false,
+            quotaUnlimited: false,
+            // 重玩次数用完时弹出的分享卡
+            showShareQuota: false,
+            // 分享换次数：pending = 点了按钮，shareSheet = 微信已回调 onShareAppMessage
+            // （真的走了分享流程）。两个都成立才发，光点按钮不算。
+            sharePending: false,
+            shareSheet: false,
+            shareGrantTimer: null,
+            // 断点续玩的存档定时器：自动寻路每走一步都写存储太频繁，攒 200ms 写一次
+            saveRunTimer: null,
+            // 分享一次补多少（文案里要用，别在模板里写死 5）
+            shareGrant: SHARE_GRANT,
             stuckHint: false,
             showWin: false,
             grade: '',
@@ -384,6 +462,12 @@ export default {
         // 宗师改成「每日签到」后不再自动补领，这里只读当前存量。
         // 之所以仍然挂在 onShow：签到是在首页完成的，从首页签到后跳进来要能立刻看到新的次数
         this.refreshPouch();
+        // 从分享面板回到前台：确认微信确实走过分享流程才补次数（面板还开着时不到账）
+        if (this.sharePending && this.shareSheet) {
+            this.grantShareQuota();
+        }
+        // 跨天回到这一页时额度要重读，否则还显示昨天的「剩 0 次」
+        this.refreshQuota();
         // 音效开关是设备级偏好，可能在别的页面被改过，每次进前台同步一次图标状态
         this.sfxOn = sfxIsEnabled();
     },
@@ -398,8 +482,11 @@ export default {
         this.measureBoard();
     },
 
-    onHide() {
-        // 切后台时停掉自动行走：定时器在后台继续跑会出现「回来发现小人自己走完了」
+        onHide() {
+            // 切后台（含从分享面板回来、系统杀进程前的最后一次回调）：
+            // 先把这一局的局面落盘，之后再进来能接着走
+            this.persistRun();
+            // 切后台时停掉自动行走：定时器在后台继续跑会出现「回来发现小人自己走完了」
         // 宗师推演也走同一个定时器。不过推演是已经扣过宗师的，直接中断会让玩家白亏一个，
         // 所以这里先把剩余步骤一次走完（runReplayToEnd），再停
         if (this.solving) {
@@ -409,11 +496,19 @@ export default {
     },
 
     onUnload() {
+        // 返回选关页会销毁页面：先把局面落盘，再清定时器。
+        // 顺序不能反——persistRun 自己也会清掉那个攒批定时器
+        this.persistRun();
         // 页面销毁前清掉定时器，避免回调打到已卸载的页面实例上
         this.stopWalk();
         if (this.tapMarkTimer) {
             clearTimeout(this.tapMarkTimer);
             this.tapMarkTimer = null;
+        }
+        // 分享补发的兜底定时器也要清，否则回调会打到已卸载的页面上
+        if (this.shareGrantTimer) {
+            clearTimeout(this.shareGrantTimer);
+            this.shareGrantTimer = null;
         }
         // 音频上下文是原生实例，不主动释放会随着进出对局页越积越多
         disposeSfx();
@@ -425,13 +520,17 @@ export default {
          * 「下一关」不跳页面而是原地 startLevel，避免页面栈越堆越深（最多 10 层会跳不动）。
          */
         startLevel(id) {
+            // 换关前先把上一关的进度落盘：下面 this.game 会被换掉，晚了就存成新关卡的局面了。
+            // 首次进页面时 this.game 还是 null，persistRun 里会直接返回
+            this.persistRun();
             // 换关前必须停掉上一关的自动行走：
             // 定时器回调里读的是 this.game，换了对象就会拿着旧路径在新关卡上走
             this.stopWalk();
             this.walkBatch = 0;
             this.playerStyle = '';
             const level = getLevel(id);
-            this.game = createGame(level);
+            // 断点续玩：这一关有存档就从上次的位置接着走（存档不自洽时 createGame 会忽略）
+            this.game = createGame(level, loadRun(level.id));
             this.levelId = level.id;
             // 关卡号补三位：生产版 150 关、测试版 665 关都够用，两位会把 100 显示成 00
             this.levelPad = String(level.id).padStart(3, '0');
@@ -454,6 +553,9 @@ export default {
             // 解法按原始关号取（sourceId 跨生产/测试两套编号都稳定）；没有就是空串
             this.solution = getSolution(level.sourceId) || '';
             this.refreshPouch();
+            // 换关要重读额度：每关独立计数，上一关的剩余次数不能带过来
+            this.showShareQuota = false;
+            this.refreshQuota();
 
             const record = getLevelRecord(loadProgress(), level.id);
             // 没通关过就显示关卡的理论步数（没有就显示 --），让玩家进场前知道目标。
@@ -849,6 +951,8 @@ export default {
             }
             this.playMoveSound(result, dr, dc);
             this.render();
+            // 局面变了：存一下，退回选关页再进来能接着走
+            this.schedulePersistRun();
             if (this.game.isWin()) {
                 this.handleWin();
             }
@@ -886,6 +990,11 @@ export default {
                 this.hint(SOLVING_TIP);
                 return;
             }
+            // 本关撤销次数用完了：只提示、不动局面。重玩一次能把 5 次补回来
+            if (!this.quotaUnlimited && this.undoLeft <= 0) {
+                this.hint('本关撤销次数用完了，重玩一次可恢复 5 次');
+                return;
+            }
             // 先停掉自动行走，并把「走到一半」的步数结算进当前段
             this.stopWalk();
             // 自动寻路走过一整段时，一次撤销退回这段的起点：
@@ -893,15 +1002,98 @@ export default {
             if (this.walkBatch > 0) {
                 this.game.undoSteps(this.walkBatch);
                 this.walkBatch = 0;
+                this.consumeUndoQuota();
                 playSfx('undo');
                 this.render();
+                this.schedulePersistRun();
                 return;
             }
             if (!this.game.undo()) {
                 return;
             }
+            this.consumeUndoQuota();
             playSfx('undo');
             this.render();
+            this.schedulePersistRun();
+        },
+
+        /**
+         * 撤销成功之后扣一次额度。
+         * 只在「真的退了一步」的分支里调用，被拦下或没得撤时不能扣。
+         */
+        consumeUndoQuota() {
+            if (this.quotaUnlimited) {
+                return;
+            }
+            consumeUndo(this.levelId);
+            this.refreshQuota();
+        },
+
+        /** 重读本关剩余次数（进关、换关、消耗、跨天回前台都要调） */
+        refreshQuota() {
+            const quota = getQuota(this.levelId);
+            this.undoLeft = quota.undo;
+            this.restartLeft = quota.restart;
+            this.quotaUnlimited = quota.unlimited;
+            // 重玩次数为 0 时按钮要变成「分享」：这个判断只在读额度的地方算一次，
+            // 模板里就不用再拼一遍三元表达式（两处写反了会很难查）
+            this.restartShare = !quota.unlimited && quota.restart <= 0;
+        },
+
+        // ---------- 断点续玩 ----------
+
+        /**
+         * 把当前局面写进本关存档（含撤销栈）。
+         * 一步没走、也没撤过，等于还在开局：直接清掉存档。
+         * 这样以后如果改了关卡的初始布局，不会因为留着旧存档还原出一个不存在的局面。
+         */
+        persistRun() {
+            if (this.saveRunTimer) {
+                clearTimeout(this.saveRunTimer);
+                this.saveRunTimer = null;
+            }
+            if (!this.game) {
+                return;
+            }
+            // 通关态不存：handleWin 已经把本关存档作废了，
+            // 这里再存一次会把「箱子都就位」的残局写回去
+            if (this.showWin) {
+                return;
+            }
+            const state = this.game.getState();
+            if (state.steps <= 0 && state.undoCount <= 0 && !this.game.canUndo()) {
+                clearRun(this.levelId);
+                return;
+            }
+            saveRun(this.levelId, this.game.serialize());
+        },
+
+        /**
+         * 攒 200ms 再写。
+         * 自动寻路是每 60~120ms 走一步，每步都写一次存储会把逻辑层堵住；
+         * 真正离开时（切后台、页面卸载、换关）走 persistRun 立即落盘，不会丢。
+         */
+        schedulePersistRun() {
+            if (this.saveRunTimer) {
+                clearTimeout(this.saveRunTimer);
+            }
+            this.saveRunTimer = setTimeout(() => {
+                this.saveRunTimer = null;
+                this.persistRun();
+            }, 200);
+        },
+
+        /**
+         * 通关后作废本关存档。
+         * 必须先把攒批定时器停掉：它晚一步触发的话会把「箱子都就位」的残局又写回去，
+         * 下次进来就会看到一个赢了却没人结算的画面。
+         */
+        clearRunRecord() {
+            if (this.saveRunTimer) {
+                clearTimeout(this.saveRunTimer);
+                this.saveRunTimer = null;
+            }
+            clearRun(this.levelId);
         },
 
         /** 重玩：引擎重置后整屏重画，通关弹窗一并收掉 */
@@ -915,15 +1107,98 @@ export default {
                 this.hint(SOLVING_TIP);
                 return;
             }
+            // 重玩次数用完：不直接重开，弹分享卡换次数
+            if (!this.quotaUnlimited && this.restartLeft <= 0) {
+                this.showShareQuota = true;
+                return;
+            }
+            this.doRestart();
+        },
+
+        /** 真正重开一局：消耗 1 次重玩，并把撤销补满（规则：每次重玩都有 5 次撤销） */
+        doRestart() {
             // 重玩后撤销栈本来就空了，整段撤销的记账也要一起清掉
             this.stopWalk();
             this.walkBatch = 0;
             // 重新开局，上一轮「宗师代劳」的记录作废
             this.assistedRun = false;
             this.game.restart();
+            if (!this.quotaUnlimited) {
+                consumeRestart(this.levelId);
+                this.refreshQuota();
+            }
             // 重玩等于整局退回起点，用撤销的降调音告诉玩家「刚才那些步数没了」
             playSfx('undo');
             this.render();
+            // 已经回到开局：这一步会把本关存档清掉，再进来就是全新的一局
+            this.persistRun();
+        },
+
+        // ---------- 分享换次数 ----------
+
+        /**
+         * 点了分享按钮。这里**只挂标记、不发次数**：
+         * 按钮在 H5 里拉不起转发面板，真机上也要等 onShareAppMessage
+         * 被回调才算「微信真的在走分享流程」。8 秒内没等到就作废。
+         */
+        markSharePending() {
+            // #ifdef H5
+            this.hint('请在微信小程序里分享给好友 / 群');
+            return;
+            // #endif
+
+            this.sharePending = true;
+            this.shareSheet = false;
+            this.clearShareTimer();
+            this.shareGrantTimer = setTimeout(() => {
+                this.shareGrantTimer = null;
+                if (!this.shareSheet) {
+                    this.sharePending = false;
+                }
+            }, 8000);
+        },
+
+        /** 微信确认走了分享流程：4 秒兜底发放；面板关掉回页面走 onShow 会更快到账 */
+        armShareGrant() {
+            this.sharePending = true;
+            this.shareSheet = true;
+            this.clearShareTimer();
+            this.shareGrantTimer = setTimeout(() => {
+                this.shareGrantTimer = null;
+                this.grantShareQuota();
+            }, 4000);
+        },
+
+        clearShareTimer() {
+            if (this.shareGrantTimer) {
+                clearTimeout(this.shareGrantTimer);
+                this.shareGrantTimer = null;
+            }
+        },
+
+        /**
+         * 朋友圈没法用按钮拉起，只能从右上角胶囊菜单进。
+         * 这里**只提示路径、不发次数**：点了这一行不代表分享过。
+         * 真正的发放挂在 onShareTimeline——微信只在用户点了「分享到朋友圈」时回调它。
+         */
+        shareToTimeline() {
+            this.hint('点右上角「···」→ 分享到朋友圈，分享后自动到账');
+        },
+
+        /** 发放分享奖励：重玩 +5，关掉分享卡 */
+        grantShareQuota() {
+            if (!this.sharePending) {
+                return;
+            }
+            this.sharePending = false;
+            this.shareSheet = false;
+            this.clearShareTimer();
+            // 统一走 refreshQuota()：它会把「重玩为 0 → 按钮变分享」的标志一起复位。
+            // 手写 undoLeft / restartLeft 三个字段很容易漏，漏了就是分享完还写着「分享得 5 次」
+            grantRestart(this.levelId, SHARE_GRANT);
+            this.refreshQuota();
+            this.showShareQuota = false;
+            this.hint('分享成功，重玩次数 +' + SHARE_GRANT);
         },
 
         // ---------- 宗师 ----------
@@ -1061,6 +1336,8 @@ export default {
             } else {
                 this.renderPlayer();
             }
+            // 宗师推演的每一步同样落进存档：中途切后台/退出，回来还是走在半路的状态
+            this.schedulePersistRun();
             return true;
         },
 
@@ -1096,6 +1373,8 @@ export default {
                 this.handleWin();
                 return;
             }
+            // 没走通也要把局面存下来，别让玩家白等一场推演
+            this.persistRun();
             // 解法都是离线回放校验过的，正常走不到这里；真走到了要明确告知，不能静默
             uni.showToast({ title: '推演没走通，撤销后重试', icon: 'none' });
         },
@@ -1110,6 +1389,8 @@ export default {
             const steps = this.steps;
             const par = this.par;
             const assisted = this.assistedRun;
+            // 通关即作废本关的续玩存档：再进来应该是全新一局
+            this.clearRunRecord();
             let grade = 'B';
             let gradeClass = 'grade-b';
             let comment = '稳妥搬运 · 箱子全到位了';
@@ -1194,6 +1475,12 @@ export default {
 
         /** 弹窗里的「再玩一次」：只重置局面，不退出当前关 */
         handleReplay() {
+            // 结算面板的「再玩一次」不扣重玩次数：玩家刚通关，不该被要求去分享换次数。
+            // 但新的一局必须重新拥有 5 次撤销，否则一开局就撤不了。
+            if (!this.quotaUnlimited) {
+                refillUndo(this.levelId);
+                this.refreshQuota();
+            }
             this.game.restart();
             this.showWin = false;
             this.newHonors = [];
@@ -1342,6 +1629,13 @@ export default {
     },
 
     onShareAppMessage() {
+        // 这个钩子被调用 = 微信真的在走分享流程，次数从这里开始计时发放。
+        // 放在这里而不是只靠 button 的 @tap：个别基础库上 open-type="share" 的 tap
+        // 不一定冒泡，只靠 tap 会「分享了但没到账」。
+        // 玩家从胶囊菜单分享时 showShareQuota 是 false，不会误发。
+        if (this.showShareQuota) {
+            this.armShareGrant();
+        }
         // 文案带上关卡号与关卡名，好友点开看到的是「有人卡在第几关」的具体感，比通用标题有点击欲。
         // 但 path 故意不给 /pages/game/game?level=N：对方大概率没解锁这一关，
         // onLoad 的解锁校验会把他直接弹回选关页，等于分享了个死链，所以统一落到首页。
@@ -1351,7 +1645,12 @@ export default {
     },
 
     onShareTimeline() {
-        // 朋友圈入口只有定义了本方法才会出现在胶囊菜单里
+        // 朋友圈入口只有定义了本方法才会出现在胶囊菜单里。
+        // 玩家点「分享到朋友圈」时微信才会回调这里，次数就挂在这一刻发；
+        // 只有分享卡还开着（玩家正在换次数）才发，避免从菜单随手分享也算进额度。
+        if (this.showShareQuota) {
+            this.armShareGrant();
+        }
         return shareTimeline(
             '一步一箱第 ' + this.levelPad + ' 关「' + this.levelName + '」，你能过吗？'
         );
@@ -1822,6 +2121,77 @@ export default {
     color: #c9a469;
 }
 
+/* 重玩次数用完：整块换成「分享」。青绿和分享卡（#7fd4e8 / #3d5a63）同源，
+   一眼就能和金色「宗师」、灰蓝「额度」分开 */
+.action-share {
+    background-color: #28343a;
+    border-color: #3d5a63;
+    box-shadow: 0 5rpx 0 #1b262b;
+}
+
+.action-share .act-icon {
+    color: #7fd4e8;
+}
+
+.action-share .act-label {
+    color: #a6c9d3;
+    letter-spacing: 0;
+}
+
+/* 分享图标：三个圆点 + 两根连线，用绝对定位的方块拼。
+   不用 '⤴' 这类字符——能显示 ⟳ '↺ 不代表这个字符也有字形，安卓上会变豆腐块。
+   颜色全取 currentColor：切到 disabled 时跟着 .act-icon 一起变灰，不用再写覆盖规则。
+   尺寸按 34rpx 的图标框摆：左边一点居中，右边两点上下分开，连线从圆心连到圆心，
+   圆点后画，把线的两头盖住——这样不用去算切点，也不会出现「线从圆点边上戳出来」 */
+.act-icon.act-share {
+    position: relative;
+    width: 34rpx;
+    height: 34rpx;
+}
+
+.as-dot {
+    position: absolute;
+    width: 11rpx;
+    height: 11rpx;
+    border-radius: 50%;
+    background-color: currentColor;
+}
+
+.as-dot-1 {
+    left: 0;
+    top: 11.5rpx;
+}
+
+.as-dot-2 {
+    right: 0;
+    top: 2.5rpx;
+}
+
+.as-dot-3 {
+    right: 0;
+    top: 20.5rpx;
+}
+
+/* 连线：宽 24.7rpx = √(23² + 9²)，先绕左端中点转 ±21.4°（atan(9/23)）再摆到位 */
+.as-line {
+    position: absolute;
+    left: 5.5rpx;
+    top: 15rpx;
+    width: 24.7rpx;
+    height: 4rpx;
+    border-radius: 2rpx;
+    background-color: currentColor;
+    transform-origin: 0 50%;
+}
+
+.as-line-up {
+    transform: rotate(-21.4deg);
+}
+
+.as-line-down {
+    transform: rotate(21.4deg);
+}
+
 /* 剩余次数角标：右上角小圆标，不占标签的宽度（「宗师 ∞」挤在一行会换行） */
 .pouch-badge {
     position: absolute;
@@ -1842,6 +2212,13 @@ export default {
 .badge-off {
     background-color: #4a4f55;
     color: #8b929a;
+}
+
+/* 撤销 / 重玩的次数角标：用中性灰蓝，不和宗师的亮金色抢「道具」的语义 */
+.badge-quota {
+    background-color: #6f7780;
+    color: #f2f3f5;
+    font-weight: 600;
 }
 
 .action-on {
@@ -2149,6 +2526,43 @@ export default {
     margin-top: 4rpx;
     font-size: 20rpx;
     color: #a08a63;
+}
+
+/* ---------- 重玩次数用尽：分享换次数 ---------- */
+
+/* 青绿色，刻意避开宗师的金色：分享是「补充」，不是「道具」 */
+.share-emblem {
+    width: 92rpx;
+    height: 92rpx;
+    border-radius: 50%;
+    background-color: #2b3a3f;
+    border: 2rpx solid #3d5a63;
+    color: #7fd4e8;
+    font-size: 46rpx;
+    line-height: 88rpx;
+    text-align: center;
+}
+
+/* 分享卡里两个按钮竖排、等宽，压在说明文字下面 */
+.share-btn {
+    width: 100%;
+    height: 84rpx;
+    margin-top: 16rpx;
+    font-size: 28rpx;
+    /* 小程序 button 自带 line-height 和 border-radius，覆盖掉才能和 .btn-ghost 长得一样 */
+    line-height: 84rpx;
+    border-radius: 12rpx;
+}
+
+/* 原生 button 的边框是 ::after 画的，不写这行会多出一圈灰边 */
+.share-btn::after {
+    border: none;
+}
+
+.share-cancel {
+    margin-top: 20rpx;
+    font-size: 23rpx;
+    color: #7f858d;
 }
 
 .win-actions {

@@ -22,8 +22,11 @@ const DIRECTIONS = {
  * 关卡数据只读，所有可变状态（玩家、箱子、步数）都收在闭包里，
  * 这样同一个 level 对象可以反复 createGame()，互不干扰。
  * @param {{map: string[]}} level 关卡对象，map 为字符画数组
+ * @param {object} [savedRun] 上次退出这一关时的局面（serialize() 的产物）。
+ *   结构不合法（箱子数不对、坐标在墙里、已经通关）时**静默忽略**，按新局开。
+ *   这样存档被改坏最多是「回到本关开头」，不会出现箱子叠在一起或小人卡在墙里。
  */
-function createGame(level) {
+function createGame(level, savedRun) {
     // 关卡是字符画数组，各行的长度不一定相等（右侧被省略的空格），
     // 所以宽度取最长一行，短行在解析时按空格（地板）补齐。
     const rows = (level && level.map) || [];
@@ -389,6 +392,106 @@ function createGame(level) {
         box.startCol = box.col;
     });
 
+    /** 非负整数：存档里的数字可能被改坏（小数、负数、字符串），一律兜到 0 */
+    function toCount(value) {
+        const n = Math.floor(Number(value));
+        return isFinite(n) && n > 0 ? n : 0;
+    }
+
+    /**
+     * 导出当前局面，供「退出对局后再进来接着走」使用。
+     * 只导出纯数据，并且**连撤销栈一起导出**——只存棋盘不存撤销栈，
+     * 回来之后按撤销会退到错误的位置（撤销栈里的步数和局面是一一对应的）。
+     */
+    function serialize() {
+        return {
+            player: { row: state.player.row, col: state.player.col },
+            boxes: state.boxes.map((box) => ({ row: box.row, col: box.col })),
+            steps: state.steps,
+            pushes: state.pushes,
+            undoCount: state.undoCount,
+            history: history.map((item) => ({
+                player: { row: item.player.row, col: item.player.col },
+                boxes: item.boxes.map((box) => ({ row: box.row, col: box.col })),
+                steps: item.steps,
+                pushes: item.pushes,
+            })),
+        };
+    }
+
+    /**
+     * 从存档恢复局面。
+     * 任何一项校验不过就整体放弃（返回 false，按新局开），绝不做「恢复一半」：
+     * 存档格式变了、关卡改过、被手工改坏，最差的结果也只是回到本关开头。
+     * @returns {boolean} 是否真的恢复了
+     */
+    function restore(data) {
+        if (!data || typeof data !== 'object') {
+            return false;
+        }
+        const savedBoxes = Array.isArray(data.boxes) ? data.boxes : null;
+        if (!savedBoxes || savedBoxes.length !== state.boxes.length) {
+            return false;
+        }
+        const player = data.player || {};
+        if (!inBounds(player.row, player.col) || isWall(player.row, player.col)) {
+            return false;
+        }
+        const seen = new Set();
+        const playerIndex = index(player.row, player.col);
+        for (let i = 0; i < savedBoxes.length; i += 1) {
+            const box = savedBoxes[i] || {};
+            if (!inBounds(box.row, box.col) || isWall(box.row, box.col)) {
+                return false;
+            }
+            const at = index(box.row, box.col);
+            // 两个箱子叠在一起 / 箱子压在玩家身上：存档已经不自洽，整份作废
+            if (seen.has(at) || at === playerIndex) {
+                return false;
+            }
+            seen.add(at);
+        }
+        // 已经通关的存档没有意义（通关时页面会清掉它），真读到了就按新局走，
+        // 免得玩家进来直接看到「箱子都就位但没结算」的怪画面。
+        // 注意这里要判 savedBoxes，不能判 state —— 此刻 state 还是开局局面
+        if (goalTotal > 0 && savedBoxes.every((box) => isGoal(box.row, box.col))) {
+            return false;
+        }
+
+        state.boxes.forEach((box, i) => {
+            box.row = savedBoxes[i].row;
+            box.col = savedBoxes[i].col;
+        });
+        state.player.row = player.row;
+        state.player.col = player.col;
+        state.steps = toCount(data.steps);
+        state.pushes = toCount(data.pushes);
+        state.undoCount = toCount(data.undoCount);
+
+        history.length = 0;
+        const savedHistory = Array.isArray(data.history) ? data.history : [];
+        // 只认结构完整的快照，坏的那一条直接丢掉（宁可少撤几步，也不能撤到错位局面）
+        savedHistory.slice(-300).forEach((item) => {
+            if (!item || !item.player || !Array.isArray(item.boxes)) {
+                return;
+            }
+            if (item.boxes.length !== state.boxes.length) {
+                return;
+            }
+            history.push({
+                player: { row: item.player.row, col: item.player.col },
+                boxes: item.boxes.map((box) => ({ row: box.row, col: box.col })),
+                steps: toCount(item.steps),
+                pushes: toCount(item.pushes),
+            });
+        });
+        return true;
+    }
+
+    if (savedRun) {
+        restore(savedRun);
+    }
+
     // 对外只暴露只读查询 + 动作方法，walls/goals 这类内部数组不外泄，避免页面误改地形
     return {
         width,
@@ -411,6 +514,8 @@ function createGame(level) {
         isWin,
         boxOnGoalCount,
         restart,
+        /** 导出当前局面（含撤销栈），用于断点续玩；见 utils/run-store.js */
+        serialize,
         /** 是否还有可撤销的步骤，页面据此把「撤销」按钮置灰 */
         canUndo() {
             return history.length > 0;

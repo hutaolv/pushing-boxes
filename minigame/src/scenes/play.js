@@ -34,6 +34,17 @@ import { createGame } from '../../../src/utils/game-engine.js';
 import { getSolution } from '../../../src/utils/level-solutions.js';
 import { recordClear } from '../../../src/utils/progress-store.js';
 import { rewardOnClear } from '../../../src/utils/pouch-store.js';
+// 每关撤销 / 重玩额度，与小程序共用同一份规则与存档键
+import {
+    getQuota,
+    consumeUndo,
+    consumeRestart,
+    refillUndo,
+    grantRestart,
+    SHARE_GRANT,
+} from '../../../src/utils/quota-store.js';
+// 断点续玩：退回选关页再进来，人和箱子还在原处（与小程序共用同一份存档）
+import { saveRun, loadRun, clearRun } from '../../../src/utils/run-store.js';
 import { LEVEL_COUNT, getLevel, CHAPTERS } from '@level-data';
 
 /** 解法串到方向向量：与 tools 里生成的最优路线同一套约定 */
@@ -99,9 +110,15 @@ function createPlayScene(app) {
                 app.back();
                 return;
             }
+            // 结算面板上的「下一关」是原地 enter：先把上一关没落盘的步数写掉，
+            // 否则下面换掉 this.game 之后就存成新关卡的局面了（persistRun 对通关态有豁免）
+            if (this.game) {
+                this.persistRun();
+            }
             this.levelId = levelId;
             this.level = getLevel(levelId);
-            this.game = createGame(this.level);
+            // 断点续玩：这一关有存档就从上次走到的位置接着开局（存档不自洽时引擎会忽略它）
+            this.game = createGame(this.level, loadRun(levelId));
             this.par = this.level.par || 0;
             // 缺字段时按「未算出最优」处理，和小程序一致；否则会被当成 exact 白给一个 S
             this.parKind = this.level.parKind || 'none';
@@ -117,6 +134,15 @@ function createPlayScene(app) {
             // 代劳标记：本次通关如果是宗师推完的，评级不给 S、存档不写手动最佳
             this.assistedRun = false;
 
+            // 本关额度（撤销 5 / 重玩 5，跨天重置）；重玩会把撤销补满
+            this.undoLeft = 5;
+            this.restartLeft = 5;
+            this.quotaUnlimited = false;
+            // 已经拉起分享面板、等回到前台再补次数（小游戏拿不到「分享成功」回调）
+            this.sharePending = false;
+            this.shareTimer = null;
+            this.refreshQuota();
+
             this.showWin = false;
             this.win = null;
             this.confirm = null;
@@ -129,6 +155,8 @@ function createPlayScene(app) {
         },
 
         leave() {
+            // 退出对局（返回选关页 / 回首页）：先把局面落盘，再清定时器
+            this.persistRun();
             // 定时器必须在离开时清掉，否则退回选关页后小人还在原地走
             if (this.walkTimer) {
                 clearInterval(this.walkTimer);
@@ -138,6 +166,64 @@ function createPlayScene(app) {
                 clearInterval(this.solveTimer);
                 this.solveTimer = null;
             }
+            // 分享补发的兜底定时器同样要清，否则会打到已经离开的场景上
+            if (this.shareTimer) {
+                clearTimeout(this.shareTimer);
+                this.shareTimer = null;
+            }
+        },
+
+        /** 重读本关剩余次数（进关、消耗后、跨天回前台都要调） */
+        refreshQuota() {
+            const quota = getQuota(this.levelId);
+            this.undoLeft = quota.undo;
+            this.restartLeft = quota.restart;
+            this.quotaUnlimited = quota.unlimited;
+        },
+
+        // ---------------- 断点续玩 ----------------
+        // 退回选关页再进来，人和箱子要还在原处。存的是引擎的 serialize()（局面 + 撤销栈），
+        // 按关卡分开存在 run-store 里，和小程序共用同一份。
+
+        /** 取消攒批定时器 */
+        clearRunTimer() {
+            if (this.runTimer) {
+                clearTimeout(this.runTimer);
+                this.runTimer = null;
+            }
+        },
+
+        /**
+         * 立刻落盘。一步没走的局面等于新局，直接清掉存档。
+         * 通关态（showWin）直接跳过：handleWin 已经把存档作废了，
+         * 这里再存一次会把「箱子都就位」的残局写回去。
+         */
+        persistRun() {
+            this.clearRunTimer();
+            if (!this.game || this.showWin) {
+                return;
+            }
+            const state = this.game.getState();
+            if (state.steps <= 0 && state.undoCount <= 0 && !this.game.canUndo()) {
+                clearRun(this.levelId);
+                return;
+            }
+            saveRun(this.levelId, this.game.serialize());
+        },
+
+        /** 攒 200ms 再写：自动寻路每 60~120ms 一步，每步都写存储会拖慢帧 */
+        schedulePersistRun() {
+            this.clearRunTimer();
+            this.runTimer = setTimeout(() => {
+                this.runTimer = null;
+                this.persistRun();
+            }, 200);
+        },
+
+        /** 通关：作废本关存档（先停定时器，否则它会把刚清掉的又写回去） */
+        clearRunRecord() {
+            this.clearRunTimer();
+            clearRun(this.levelId);
         },
 
         // ---------------- 绘制 ----------------
@@ -627,9 +713,12 @@ function createPlayScene(app) {
                 onTap: () => this.askPouch(),
             });
 
-            const canUndo = this.game.canUndo() && !this.solveTimer;
+            const canUndo =
+                this.game.canUndo() && !this.solveTimer && (this.quotaUnlimited || this.undoLeft > 0);
             this.drawAction(ctx, ax, top + 106, '↺', '撤销', {
                 disabled: !canUndo,
+                badge: this.quotaUnlimited ? '∞' : String(this.undoLeft),
+                badgeTone: 'quota',
                 onTap: () => {
                     if (this.showWin) {
                         return;
@@ -638,37 +727,57 @@ function createPlayScene(app) {
                 },
             });
 
-            this.drawAction(ctx, ax, top + 212, '⟳', '重玩', {
-                disabled: Boolean(this.solveTimer),
-                onTap: () => {
-                    if (this.showWin) {
-                        return;
-                    }
-                    this.handleRestart();
-                },
-            });
+            // 重玩次数为 0：图标整体换成「分享」（三点连线），标签写「分享得次数」，
+            // 点下去弹的是分享卡。不置灰也不留「0」——置灰和 0 都像是在说「没救了」
+            const noRestart = !this.quotaUnlimited && this.restartLeft <= 0;
+            this.drawAction(
+                ctx,
+                ax,
+                top + 212,
+                noRestart ? 'share' : '⟳',
+                noRestart ? '分享得次数' : '重玩',
+                {
+                    disabled: Boolean(this.solveTimer),
+                    share: noRestart,
+                    badge: noRestart ? null : this.quotaUnlimited ? '∞' : String(this.restartLeft),
+                    badgeTone: 'quota',
+                    onTap: () => {
+                        if (this.showWin) {
+                            return;
+                        }
+                        this.handleRestart();
+                    },
+                }
+            );
         },
 
-        /** 右侧动作键：图标 + 标签，可选金色（消耗品）与角标 */
+        /** 右侧动作键：图标 + 标签，可选金色（消耗品）、青色（分享补充）与角标 */
         drawAction(ctx, x, y, icon, label, opts) {
             const o = opts || {};
             const w = 128;
             const h = 94;
-            const bg = o.disabled ? '#26292d' : o.gold ? '#3c3323' : '#3a3e43';
-            const border = o.disabled ? '#2f3338' : o.gold ? '#6a5530' : '#4a4f55';
+            // 青色调和「重玩次数用完」的分享卡同源（#7fd4e8 / #3d5a63），
+            // 一眼就能和金色「道具」、灰蓝「额度」区分开
+            const bg = o.disabled ? '#26292d' : o.gold ? '#3c3323' : o.share ? '#28343a' : '#3a3e43';
+            const border = o.disabled ? '#2f3338' : o.gold ? '#6a5530' : o.share ? '#3d5a63' : '#4a4f55';
+            const shade = o.disabled ? '#1b1d20' : o.gold ? '#241d11' : o.share ? '#1b262b' : '#23262a';
             // 底部实心投影模拟按压前的厚度，禁用态用更暗的一层
-            fillRound(ctx, x, y + 5, w, h, 12, o.disabled ? '#1b1d20' : o.gold ? '#241d11' : '#23262a');
+            fillRound(ctx, x, y + 5, w, h, 12, shade);
             fillRound(ctx, x, y, w, h, 12, bg);
             strokeRound(ctx, x, y, w, h, 12, border, 2);
 
-            const iconColor = o.disabled ? '#5a6169' : o.gold ? '#e0b062' : C.text;
-            const labelColor = o.disabled ? '#5a6169' : o.gold ? '#c9a469' : '#a8aeb5';
+            const iconColor = o.disabled ? '#5a6169' : o.gold ? '#e0b062' : o.share ? '#7fd4e8' : C.text;
+            const labelColor = o.disabled ? '#5a6169' : o.gold ? '#c9a469' : o.share ? '#a6c9d3' : '#a8aeb5';
 
-            text(ctx, icon, x + w / 2, y + 38, {
-                size: 34,
-                color: iconColor,
-                align: 'center',
-            });
+            if (icon === 'share') {
+                this.drawShareGlyph(ctx, x + w / 2, y + 38, iconColor);
+            } else {
+                text(ctx, icon, x + w / 2, y + 38, {
+                    size: 34,
+                    color: iconColor,
+                    align: 'center',
+                });
+            }
             text(ctx, label, x + w / 2, y + 70, {
                 size: 19,
                 mono: true,
@@ -679,11 +788,21 @@ function createPlayScene(app) {
             if (o.badge) {
                 const bw = Math.max(30, measure(ctx, o.badge, 19, W.bold) + 12);
                 const bx = x + w - bw + 6;
-                fillRound(ctx, bx, y - 6, bw, 30, 15, o.disabled ? '#4a4f55' : '#e0b062');
+                // 宗师角标是金色（道具语义）；撤销/重玩用中性灰蓝，不跟「宗」抢注意力
+                const quotaTone = o.badgeTone === 'quota';
+                fillRound(
+                    ctx,
+                    bx,
+                    y - 6,
+                    bw,
+                    30,
+                    15,
+                    o.disabled ? '#4a4f55' : quotaTone ? '#6f7780' : '#e0b062'
+                );
                 text(ctx, o.badge, bx + bw / 2, y + 9, {
                     size: 19,
                     weight: W.bold,
-                    color: o.disabled ? '#8b929a' : '#1b1d20',
+                    color: o.disabled ? '#8b929a' : quotaTone ? '#f2f3f5' : '#1b1d20',
                     align: 'center',
                 });
             }
@@ -699,6 +818,40 @@ function createPlayScene(app) {
                 }
                 app.sound('step');
                 o.onTap();
+            });
+        },
+
+        /**
+         * 分享图标（重玩次数用完后替换 ⟳）：三个圆点 + 两条连线。
+         * 用画笔拼、不用 '⤴' 这类字符：安卓上缺字形会直接变成豆腐块，
+         * 而 '⟳' '↺' 能显示不代表这个字符也有。
+         * 连线先画、圆点后盖：线从圆心连到圆心，交出来的角自然被圆点吃掉了，
+         * 省得去算切线交点（几何一错就是「线从圆点边上戳出来」）。
+         */
+        drawShareGlyph(ctx, cx, cy, color) {
+            const r = 5.5;
+            const dx = 11;
+            const dy = 9;
+            const dots = [
+                { x: cx - dx, y: cy },
+                { x: cx + dx, y: cy - dy },
+                { x: cx + dx, y: cy + dy },
+            ];
+
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(dots[0].x, dots[0].y);
+            ctx.lineTo(dots[1].x, dots[1].y);
+            ctx.moveTo(dots[0].x, dots[0].y);
+            ctx.lineTo(dots[2].x, dots[2].y);
+            ctx.stroke();
+
+            ctx.fillStyle = color;
+            dots.forEach((p) => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+                ctx.fill();
             });
         },
 
@@ -791,6 +944,14 @@ function createPlayScene(app) {
             }
         },
 
+        /**
+         * 落点高亮会一直呼吸闪烁（900ms 一个来回），只要它还在就必须连续出帧；
+         * 其余时候对局页是静止的，靠触摸和定时器标脏即可，不用空转。
+         */
+        isAnimating() {
+            return Boolean(this.tapMark);
+        },
+
         // ---------------- 操作 ----------------
 
         /** 手动走一步：撞墙/推不动给闷响 + 震动，否则按「走 / 推 / 到位」放音 */
@@ -816,6 +977,8 @@ function createPlayScene(app) {
                 return;
             }
             this.playMoveSound(result, dr, dc);
+            // 局面变了：存一下，退回选关页再进来能接着走
+            this.schedulePersistRun();
             if (this.game.isWin()) {
                 this.handleWin(false);
             }
@@ -908,6 +1071,8 @@ function createPlayScene(app) {
                 this.walkMoved += 1;
                 // 自动寻路也走一步响一下：踩着节拍能听出「小人还在走」
                 app.sound('step');
+                // 状态是定时器推进的，不在触摸事件里，得自己标脏才会重画
+                app.invalidate();
                 this.walkTimer = setTimeout(stepOnce, interval);
             };
             stepOnce();
@@ -954,6 +1119,11 @@ function createPlayScene(app) {
                 app.hint(SOLVING_TIP);
                 return;
             }
+            // 本关撤销次数用完了：只提示、不动局面。重玩一次能把 5 次补回来
+            if (!this.quotaUnlimited && this.undoLeft <= 0) {
+                app.hint('本关撤销次数用完了，重玩一次可恢复 5 次');
+                return;
+            }
             // 先停掉自动行走，并把「走到一半」的步数结算进当前段
             this.stopWalk();
             // 自动寻路走过一整段时，一次撤销退回这段的起点：
@@ -961,13 +1131,26 @@ function createPlayScene(app) {
             if (this.walkBatch > 0) {
                 this.game.undoSteps(this.walkBatch);
                 this.walkBatch = 0;
+                this.consumeUndoQuota();
                 app.sound('undo');
+                this.schedulePersistRun();
                 return;
             }
             if (!this.game.undo()) {
                 return;
             }
+            this.consumeUndoQuota();
             app.sound('undo');
+            this.schedulePersistRun();
+        },
+
+        /** 只在「真的退了一步」之后扣，被拦下或没得撤时不能扣 */
+        consumeUndoQuota() {
+            if (this.quotaUnlimited) {
+                return;
+            }
+            consumeUndo(this.levelId);
+            this.refreshQuota();
         },
 
         handleRestart() {
@@ -976,14 +1159,111 @@ function createPlayScene(app) {
                 app.hint(SOLVING_TIP);
                 return;
             }
+            // 重玩次数用完：不直接重开，先弹分享卡换次数
+            if (!this.quotaUnlimited && this.restartLeft <= 0) {
+                this.askShareQuota();
+                return;
+            }
+            this.doRestart();
+        },
+
+        /** 真正重开一局：消耗 1 次重玩，并把撤销补满（规则：每次重玩都有 5 次撤销） */
+        doRestart() {
             // 重玩后撤销栈本来就空了，整段撤销的记账也要一起清掉
             this.stopWalk();
             this.walkBatch = 0;
             // 重新开局，上一轮「宗师代劳」的记录作废
             this.assistedRun = false;
             this.game.restart();
+            if (!this.quotaUnlimited) {
+                consumeRestart(this.levelId);
+                this.refreshQuota();
+            }
             // 重玩等于整局退回起点，用撤销的降调音告诉玩家「刚才那些步数没了」
             app.sound('undo');
+            // 已经回到开局：这一步会把本关存档清掉，再进来是全新一局
+            this.persistRun();
+        },
+
+        // ---------------- 重玩次数用尽：分享换次数 ----------------
+
+        /**
+         * 弹分享卡。复用 this.confirm 这个「有浮层就锁住操作」的开关：
+         * 全场景十几处 `if (this.showWin || this.confirm)` 的判断自动生效，
+         * 不用为分享卡再加一个状态、也不会漏掉某一处。
+         */
+        askShareQuota() {
+            this.confirm = {
+                kind: 'share',
+                desc: '分享给好友或群聊，可以再获得 ' + SHARE_GRANT + ' 次重玩次数。',
+                note: '分享得到的次数马上就能用，重玩一次还会把撤销补满 5 次。不想分享也可以，明天会自动恢复 5 次重玩、5 次撤销。',
+            };
+        },
+
+        /**
+         * 分享给好友 / 群：wx.shareAppMessage 直接拉起面板。
+         * 先确认真的拉起来了（测试壳 / 旧基础库没有这个 API 时返回 false），
+         * 拉不起来就不发次数、也不关卡片，玩家还能再点。
+         */
+        doShareQuota() {
+            if (!app.share()) {
+                return;
+            }
+            this.confirm = null;
+            this.sharePending = true;
+            this.scheduleShareGrant();
+        },
+
+        /**
+         * 朋友圈只能从右上角胶囊菜单进，代码拉不起来。
+         * 这里**只提示路径、不发次数**，卡片保持打开让玩家回来还能点；
+         * 真正发放挂在 onTimelineShare（wx.onShareTimeline 回调，只在该动作真的发生时来）。
+         */
+        doShareTimelineQuota() {
+            app.toast('点右上角「···」→ 分享到朋友圈，分享后自动到账');
+        },
+
+        /** 玩家真的点了「分享到朋友圈」：只有分享卡还开着才发次数 */
+        onTimelineShare() {
+            if (this.confirm && this.confirm.kind === 'share') {
+                this.sharePending = true;
+                this.scheduleShareGrant();
+            }
+        },
+
+        /**
+         * 兜底发放。小游戏拿不到「分享成功」也拿不到「面板关闭」，
+         * 只能用定时器——4 秒，避免面板刚弹出来就看见次数自己涨；
+         * 切回前台（onShow）会更快到账。
+         */
+        scheduleShareGrant() {
+            if (this.shareTimer) {
+                clearTimeout(this.shareTimer);
+            }
+            this.shareTimer = setTimeout(() => {
+                this.shareTimer = null;
+                this.grantShareQuota();
+            }, 4000);
+        },
+
+        /** 发放分享奖励：重玩 +5（撤销不动），收起弹层 */
+        grantShareQuota() {
+            if (!this.sharePending) {
+                return;
+            }
+            // 由定时器/onShow 触发，不在触摸里：自己标脏，按钮角标才会立刻更新
+            app.invalidate();
+            this.sharePending = false;
+            if (this.shareTimer) {
+                clearTimeout(this.shareTimer);
+                this.shareTimer = null;
+            }
+            const quota = grantRestart(this.levelId, SHARE_GRANT);
+            this.undoLeft = quota.undo;
+            this.restartLeft = quota.restart;
+            this.quotaUnlimited = quota.unlimited;
+            this.confirm = null;
+            app.toast('分享成功，重玩次数 +' + SHARE_GRANT);
         },
 
         // ---------------- 宗师 ----------------
@@ -1053,6 +1333,8 @@ function createPlayScene(app) {
                 }
                 this.applySolutionMove(this.solution[this.solveCursor]);
                 this.solveCursor += 1;
+                // 同上：推演由定时器驱动，不标脏画面就停在上一步
+                app.invalidate();
                 if (this.solveTimer) {
                     this.solveTimer = setTimeout(tick, interval);
                 }
@@ -1078,6 +1360,8 @@ function createPlayScene(app) {
                 const landed = this.game.isGoal(st.player.row + d.dr, st.player.col + d.dc);
                 app.sound(landed ? 'place' : 'push');
             }
+            // 推演的每一步也要落盘：中途退出/切后台，回来还是走在半路的状态
+            this.schedulePersistRun();
             return true;
         },
 
@@ -1122,11 +1406,18 @@ function createPlayScene(app) {
                 this.runReplayToEnd();
             }
             this.stopWalk();
+            // 进后台（可能被杀进程）前把局面落盘，回到前台/重进还能接着走
+            this.persistRun();
         },
 
-        /** 回前台：宗师次数与音效开关可能被别处改过，重读一次 */
+        /** 回前台：宗师次数、音效开关、本关额度都可能被别处改过，重读一次 */
         onShow() {
-            // app.onShow 已经刷过全局状态，这里只需要让界面的「最佳」跟着存档走
+            // 从分享面板回来：把挂起的 5 次重玩补上（定时器只是兜底，这条才是主路径）
+            if (this.sharePending) {
+                this.grantShareQuota();
+            }
+            // 跨天回到这一页时额度要重读，否则还显示昨天的「剩 0 次」
+            this.refreshQuota();
         },
 
         // ---------------- 结算 ----------------
@@ -1136,6 +1427,8 @@ function createPlayScene(app) {
             const steps = state.steps;
             const par = this.par;
             const recordLike = this.parKind === 'none' || par <= 0;
+            // 通关即作废本关的续玩存档：再进来应该是全新一局
+            this.clearRunRecord();
 
             let grade = 'B';
             let comment = '稳妥搬运 · 箱子全到位了';
@@ -1402,6 +1695,11 @@ function createPlayScene(app) {
             });
             app.hit({ x: cx + padX, y: btnY, w: btnW, h: btnH }, () => {
                 app.sound('step');
+                // 结算面板的「再玩一次」不扣重玩次数（刚通关，不该被要求去分享换次数），
+                // 但新的一局要重新拥有 5 次撤销，否则一开局就撤不了
+                if (!this.quotaUnlimited) {
+                    refillUndo(this.levelId);
+                }
                 this.showWin = false;
                 this.win = null;
                 this.enter({ levelId: this.levelId });
@@ -1440,6 +1738,11 @@ function createPlayScene(app) {
 
         drawConfirm(ctx, w, h) {
             const c = this.confirm;
+            // 分享卡复用同一个 confirm 开关，但版式不同（青绿徽章 + 竖排按钮）
+            if (c.kind === 'share') {
+                this.drawShareQuota(ctx, w, h, c);
+                return;
+            }
             ctx.fillStyle = 'rgba(0,0,0,0.66)';
             ctx.fillRect(0, 0, w, h);
 
@@ -1533,6 +1836,103 @@ function createPlayScene(app) {
                 if (c.onOk) {
                     c.onOk();
                 }
+            });
+        },
+
+        /**
+         * 重玩次数用尽的分享卡：青绿徽章 + 说明 + 竖排两个按钮 + 暂不分享。
+         * 版式故意和宗师卡分开——宗师是金色「道具」，分享是青色「补充」。
+         */
+        drawShareQuota(ctx, w, h, c) {
+            ctx.fillStyle = 'rgba(0,0,0,0.66)';
+            ctx.fillRect(0, 0, w, h);
+
+            const cw = Math.min(w - 88, 620);
+            const cx = (w - cw) / 2;
+            const padX = 34;
+            const innerW = cw - padX * 2;
+
+            const descLines = wrapLines(ctx, c.desc, innerW - 20, 25);
+            const descH = descLines.length * 40;
+            const noteLines = wrapLines(ctx, c.note, innerW - 36, 22);
+            const noteH = 16 + noteLines.length * 35 + 16;
+            const btnH = 88;
+            const cardH =
+                40 + 92 + 18 + 44 + 16 + descH + 14 + noteH + 24 + (btnH + 16) * 2 + 18 + 40 + 30;
+            const cy = Math.max(30, (h - cardH) / 2);
+
+            fillRound(ctx, cx, cy, cw, cardH, 20, '#26292d');
+            strokeRound(ctx, cx, cy, cw, cardH, 20, '#3d5a63', 2);
+
+            let y = cy + 40;
+            const ecx = cx + cw / 2;
+
+            const ed = 92;
+            ctx.beginPath();
+            ctx.arc(ecx, y + ed / 2, ed / 2, 0, Math.PI * 2);
+            ctx.fillStyle = '#2b3a3f';
+            ctx.fill();
+            ctx.strokeStyle = '#3d5a63';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            text(ctx, '⟳', ecx, y + ed / 2 + 2, { size: 46, color: '#7fd4e8', align: 'center' });
+            y += ed + 18;
+
+            text(ctx, '重玩次数用完了', ecx, y + 16, {
+                size: 32,
+                weight: W.bold,
+                color: '#ecebe7',
+                align: 'center',
+            });
+            y += 44 + 16;
+
+            wrapText(ctx, c.desc, cx + padX + 10, y, innerW - 20, {
+                size: 25,
+                color: '#a8aeb5',
+                lineHeight: 40,
+                align: 'center',
+            });
+            y += descH + 14;
+
+            fillRound(ctx, cx + padX, y, innerW, noteH, 10, '#1f2226');
+            wrapText(ctx, c.note, cx + padX + 18, y + 16, innerW - 36, {
+                size: 22,
+                color: '#7f858d',
+                lineHeight: 35,
+            });
+            y += noteH + 24;
+
+            button(ctx, cx + padX, y, innerW, btnH, {
+                label: '分享给好友 / 群',
+                size: 28,
+                radius: 12,
+            });
+            app.hit({ x: cx + padX, y, w: innerW, h: btnH }, () => {
+                app.sound('step');
+                this.doShareQuota();
+            });
+            y += btnH + 16;
+
+            button(ctx, cx + padX, y, innerW, btnH, {
+                label: '分享到朋友圈',
+                primary: false,
+                size: 28,
+                radius: 12,
+            });
+            app.hit({ x: cx + padX, y, w: innerW, h: btnH }, () => {
+                app.sound('step');
+                this.doShareTimelineQuota();
+            });
+            y += btnH + 18;
+
+            text(ctx, '暂不分享，明天再来', ecx, y + 14, {
+                size: 23,
+                color: '#7f858d',
+                align: 'center',
+            });
+            app.hit({ x: cx + padX, y, w: innerW, h: 40 }, () => {
+                app.sound('step');
+                this.confirm = null;
             });
         },
 
