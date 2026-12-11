@@ -43,6 +43,7 @@ import {
     refillUndo,
     grantRestart,
     SHARE_GRANT,
+    todayKey,
 } from '../../../src/utils/quota-store.js';
 // 断点续玩：退回选关页再进来，人和箱子还在原处（与小程序共用同一份存档）
 import { saveRun, loadRun, clearRun } from '../../../src/utils/run-store.js';
@@ -120,6 +121,8 @@ function createPlayScene(app) {
             this.level = getLevel(levelId);
             // 断点续玩：这一关有存档就从上次走到的位置接着开局（存档不自洽时引擎会忽略它）
             this.game = createGame(this.level, loadRun(levelId));
+            // 记下这一局是哪天开的：onShow 里发现日期变了就把局面作废
+            this.runDay = todayKey();
             this.par = this.level.par || 0;
             // 缺字段时按「未算出最优」处理，和小程序一致；否则会被当成 exact 白给一个 S
             this.parKind = this.level.parKind || 'none';
@@ -1575,6 +1578,24 @@ function createPlayScene(app) {
             }
             // 跨天回到这一页时额度要重读，否则还显示昨天的「剩 0 次」
             this.refreshQuota();
+            // 局面同理：存档只在当天有效。小游戏在后台挂一夜再回来时（进程没被杀），
+            // 日期变了就把这一关重开——否则会出现「额度回到 5/5、棋盘却还是昨晚那个残局」
+            if (this.runDay && this.runDay !== todayKey()) {
+                this.startNewDay();
+            }
+        },
+
+        /**
+         * 跨天回到对局页：这一关从头开始。
+         * 先把 game 置空——enter 开头的 persistRun 会把「昨晚那个残局」重新写回存档
+         * （那份档刚刚才因为跨天被作废），置空后它直接返回。
+         */
+        startNewDay() {
+            const levelId = this.levelId;
+            this.clearRunRecord();
+            this.game = null;
+            this.enter({ levelId });
+            app.toast('新的一天，本关从头开始');
         },
 
         // ---------------- 结算 ----------------

@@ -293,6 +293,7 @@ import {
     refillUndo,
     grantRestart,
     SHARE_GRANT,
+    todayKey,
 } from '@/utils/quota-store';
 // 断点续玩：退出对局再进来，人和箱子还在原处（按关卡存，见 utils/run-store.js）
 import { saveRun, loadRun, clearRun } from '@/utils/run-store';
@@ -380,6 +381,9 @@ export default {
             shareGrantTimer: null,
             // 断点续玩的存档定时器：自动寻路每走一步都写存储太频繁，攒 200ms 写一次
             saveRunTimer: null,
+            // 这一局是「哪一天」开的（YYYY-MM-DD）。存档只在当天有效，
+            // onShow 时拿它和今天比：日期变了就把局面作废、从头开始
+            runDay: '',
             // 分享一次补多少（文案里要用，别在模板里写死 5）
             shareGrant: SHARE_GRANT,
             stuckHint: false,
@@ -468,6 +472,12 @@ export default {
         }
         // 跨天回到这一页时额度要重读，否则还显示昨天的「剩 0 次」
         this.refreshQuota();
+        // 局面同理：存档只在当天有效。页面挂在后台过夜再回来时，
+        // 日期变了就把这一关重开——否则会出现「额度回到 5/5、棋盘却还是昨晚那个残局」。
+        // 只在日期真的变了才动，切出去看一眼微信不会清掉正在玩的局面
+        if (this.runDay && this.runDay !== todayKey()) {
+            this.startNewDay();
+        }
         // 音效开关是设备级偏好，可能在别的页面被改过，每次进前台同步一次图标状态
         this.sfxOn = sfxIsEnabled();
     },
@@ -531,6 +541,8 @@ export default {
             const level = getLevel(id);
             // 断点续玩：这一关有存档就从上次的位置接着走（存档不自洽时 createGame 会忽略）
             this.game = createGame(level, loadRun(level.id));
+            // 记下这一局是哪天开的：onShow 里发现日期变了就把局面作废
+            this.runDay = todayKey();
             this.levelId = level.id;
             // 关卡号补三位：生产版 150 关、测试版 665 关都够用，两位会把 100 显示成 00
             this.levelPad = String(level.id).padStart(3, '0');
@@ -1094,6 +1106,19 @@ export default {
                 this.saveRunTimer = null;
             }
             clearRun(this.levelId);
+        },
+
+        /**
+         * 跨天回到对局页：这一关从头开始。
+         * 先把 game 置空——startLevel 开头的 persistRun 会把「昨晚那个残局」当成当前局面
+         * 重新写进存档（那份档刚刚才因为跨天被作废），置空后它直接返回。
+         */
+        startNewDay() {
+            const levelId = this.levelId;
+            this.clearRunRecord();
+            this.game = null;
+            this.startLevel(levelId);
+            this.hint('新的一天，本关从头开始');
         },
 
         /** 重玩：引擎重置后整屏重画，通关弹窗一并收掉 */
